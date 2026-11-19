@@ -13,6 +13,7 @@ import threading
 import webbrowser
 from contextlib import asynccontextmanager
 from typing import Optional
+from app.vision_service import analyze_frame
 
 from app.speech_service import transcribe_audio
 
@@ -118,3 +119,37 @@ async def transcribe(
 
         if audio_path and os.path.exists(audio_path):
             os.remove(audio_path)
+
+@app.get("/vision", include_in_schema=False)
+def vision_page():
+    return FileResponse(BASE_DIR / "vision.html")
+
+
+@app.post("/api/vision/analyze")
+async def analyze_vision(file: UploadFile = File(...)):
+    if file.content_type not in (
+        "image/jpeg",
+        "image/png"
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="JPEG or PNG required"
+        )
+
+    image = await file.read(5 * 1024 * 1024 + 1)
+
+    if len(image) > 5 * 1024 * 1024:
+        raise HTTPException(
+            status_code=413,
+            detail="Image too large"
+        )
+
+    try:
+        return await run_in_threadpool(
+            analyze_frame, image
+        )
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )

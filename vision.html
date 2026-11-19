@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <title>CLIMS Evidence Vision</title>
+    <style>
+        body {
+            font-family: Arial;
+            text-align: center;
+            background: #f5f5f5;
+        }
+
+        .camera {
+            position: relative;
+            display: inline-block;
+            max-width: 90%;
+        }
+
+        video {
+            display: block;
+            width: 100%;
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+        }
+
+        button {
+            padding: 12px;
+            margin: 10px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h2>CLIMS AI Evidence Vision</h2>
+
+    <button onclick="startCamera()">Start Camera</button>
+    <button onclick="stopCamera()">Stop Camera</button>
+
+    <p id="status">Ready</p>
+    <p>Visible object candidates: <b id="count">0</b></p>
+    <p>Demo only — counts require expert verification.</p>
+
+    <div class="camera">
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="overlay"></canvas>
+    </div>
+
+    <script>
+        let stream;
+        let timer;
+        let busy = false;
+
+        const video = document.getElementById("video");
+        const overlay = document.getElementById("overlay");
+        const snapshot = document.createElement("canvas");
+
+        async function startCamera() {
+            if (stream) return;
+
+            try {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    video: true,
+                    audio: false
+                });
+
+                video.srcObject = stream;
+                document.getElementById("status").textContent =
+                    "Camera running";
+
+                timer = setInterval(analyze, 1000);
+            } catch (error) {
+                document.getElementById("status").textContent =
+                    error.message;
+            }
+        }
+
+        async function analyze() {
+            if (busy || !stream || !video.videoWidth) return;
+
+            busy = true;
+
+            try {
+                snapshot.width = video.videoWidth;
+                snapshot.height = video.videoHeight;
+
+                const ctx = snapshot.getContext("2d");
+                ctx.drawImage(
+                    video, 0, 0,
+                    snapshot.width, snapshot.height
+                );
+
+                const blob = await new Promise(resolve =>
+                    snapshot.toBlob(resolve, "image/jpeg", 0.8)
+                );
+
+                const data = new FormData();
+                data.append("file", blob, "frame.jpg");
+
+                const response = await fetch(
+                    "/api/vision/analyze",
+                    { method: "POST", body: data }
+                );
+
+                if (!response.ok) {
+                    throw new Error("Detection failed");
+                }
+
+                const result = await response.json();
+
+                overlay.width = result.width;
+                overlay.height = result.height;
+
+                const canvas = overlay.getContext("2d");
+                canvas.clearRect(
+                    0, 0, overlay.width, overlay.height
+                );
+
+                canvas.strokeStyle = "lime";
+                canvas.lineWidth = 3;
+
+                for (const object of result.detections) {
+                    const [x1, y1, x2, y2] = object.box;
+
+                    canvas.strokeRect(
+                        x1, y1, x2 - x1, y2 - y1
+                    );
+                }
+
+                document.getElementById("count").textContent =
+                    result.count;
+
+            } catch (error) {
+                document.getElementById("status").textContent =
+                    error.message;
+            } finally {
+                busy = false;
+            }
+        }
+
+        function stopCamera() {
+            clearInterval(timer);
+            timer = null;
+
+            if (stream) {
+                stream.getTracks().forEach(t => t.stop());
+                stream = null;
+            }
+
+            video.srcObject = null;
+            overlay.getContext("2d").clearRect(
+                0, 0, overlay.width, overlay.height
+            );
+
+            document.getElementById("status").textContent =
+                "Camera stopped";
+        }
+    </script>
+
+</body>
+
+</html>
