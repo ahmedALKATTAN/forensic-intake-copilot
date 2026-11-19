@@ -60,6 +60,46 @@
         #status {
             color: #374151;
         }
+
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        select, input {
+            padding: 10px;
+            border: 1px solid #d1d5db;
+            border-radius: 8px;
+            font-size: 15px;
+        }
+
+        #sentence {
+            text-align: left;
+            background: #eef6fb;
+            border-left: 4px solid #11689a;
+            padding: 12px;
+            border-radius: 6px;
+            white-space: pre-wrap;
+        }
+
+        #captureResult {
+            text-align: left;
+            background: #111827;
+            color: #e5e7eb;
+            padding: 12px;
+            border-radius: 6px;
+            max-height: 360px;
+            overflow: auto;
+            font-size: 12px;
+        }
+
+        #capture {
+            background: #15803d;
+        }
     </style>
 </head>
 
@@ -68,12 +108,24 @@
     <h2>CLIMS AI Evidence Vision</h2>
 
     <div class="panel">
+        <div class="controls">
+            <label>
+                Division
+                <select id="division"></select>
+            </label>
+            <input id="caseId" placeholder="Case ID (optional)">
+        </div>
+
         <button id="start" onclick="startCamera()">
             Start Camera
         </button>
 
         <button onclick="stopCamera()">
             Stop Camera
+        </button>
+
+        <button id="capture" onclick="captureEvidence()">
+            Capture &amp; Send
         </button>
 
         <p id="status">Ready</p>
@@ -87,8 +139,14 @@
 
     <div class="panel" id="objects">
         <h3>AI Recognition Results</h3>
+        <p id="sentence">Start the camera to see the AI description.</p>
         <ul id="objectList"></ul>
         <p>AI suggestions require expert verification.</p>
+    </div>
+
+    <div class="panel" id="captured" hidden>
+        <h3>Captured Record (sent to backend AI)</h3>
+        <pre id="captureResult"></pre>
     </div>
 
     <script>
@@ -99,6 +157,99 @@
         const video = document.getElementById("video");
         const overlay = document.getElementById("overlay");
         const snapshot = document.createElement("canvas");
+        const divisionSelect = document.getElementById("division");
+
+        async function loadDivisions() {
+            try {
+                const response = await fetch("/api/vision/divisions");
+                const divisions = await response.json();
+
+                for (const division of divisions) {
+                    const option = document.createElement("option");
+                    option.value = division.id;
+                    option.textContent = division.name;
+                    divisionSelect.appendChild(option);
+                }
+            } catch (error) {
+                document.getElementById("status").textContent =
+                    "Could not load divisions: " + error.message;
+            }
+        }
+
+        loadDivisions();
+
+        divisionSelect.onchange = () => {
+            overlay.getContext("2d").clearRect(
+                0, 0, overlay.width, overlay.height
+            );
+        };
+
+        async function grabFrame() {
+            // Scale frames to reduce processing time.
+            const scale = Math.min(
+                1, 960 / Math.max(video.videoWidth, video.videoHeight)
+            );
+
+            snapshot.width = Math.round(video.videoWidth * scale);
+            snapshot.height = Math.round(video.videoHeight * scale);
+
+            snapshot.getContext("2d").drawImage(
+                video, 0, 0, snapshot.width, snapshot.height
+            );
+
+            const blob = await new Promise(resolve => {
+                snapshot.toBlob(resolve, "image/jpeg", 0.85);
+            });
+
+            if (!blob) {
+                throw new Error("Could not capture camera frame");
+            }
+
+            const data = new FormData();
+            data.append("file", blob, "frame.jpg");
+            data.append("division", divisionSelect.value);
+            return data;
+        }
+
+        async function captureEvidence() {
+            if (!stream || !video.videoWidth) {
+                document.getElementById("status").textContent =
+                    "Start the camera first";
+                return;
+            }
+
+            const status = document.getElementById("status");
+            status.textContent = "Capturing evidence...";
+
+            try {
+                const data = await grabFrame();
+                const caseId = document.getElementById("caseId").value.trim();
+                if (caseId) data.append("case_id", caseId);
+
+                const response = await fetch(
+                    "/api/vision/capture",
+                    { method: "POST", body: data }
+                );
+                const record = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(record.detail || "Capture failed");
+                }
+
+                document.getElementById("captured").hidden = false;
+                document.getElementById("captureResult").textContent =
+                    JSON.stringify(record, null, 2);
+
+                const sent = record.forwarded;
+                status.textContent = !sent.enabled
+                    ? "Captured (no backend AI configured)"
+                    : sent.ok
+                        ? "Captured and sent to backend AI"
+                        : "Captured, but sending to backend AI failed";
+            } catch (error) {
+                status.textContent = "Error: " + error.message;
+            }
+        }
 
         async function startCamera() {
             if (stream) return;
@@ -129,31 +280,7 @@
             busy = true;
 
             try {
-                // Scale frames to reduce processing time.
-                const originalWidth = video.videoWidth;
-                const originalHeight = video.videoHeight;
-
-                const scale = Math.min(
-                    1, 960 / Math.max(originalWidth, originalHeight)
-                );
-
-                snapshot.width = Math.round(originalWidth * scale);
-                snapshot.height = Math.round(originalHeight * scale);
-
-                snapshot.getContext("2d").drawImage(
-                    video, 0, 0, snapshot.width, snapshot.height
-                );
-
-                const blob = await new Promise(resolve => {
-                    snapshot.toBlob(resolve, "image/jpeg", 0.8);
-                });
-
-                if (!blob) {
-                    throw new Error("Could not capture camera frame");
-                }
-
-                const data = new FormData();
-                data.append("file", blob, "frame.jpg");
+                const data = await grabFrame();
 
                 const response = await fetch(
                     "/api/vision/analyze",
@@ -209,13 +336,14 @@
                 const label = object.label +
                     " " + Math.round(object.confidence * 100) + "%";
 
-                ctx.strokeStyle = "#00ff66";
+                // Evidence in green, context objects (hands etc.) in grey.
+                ctx.strokeStyle = object.is_evidence ? "#00ff66" : "#9ca3af";
                 ctx.strokeRect(x, y, w, h);
 
                 const textWidth = ctx.measureText(label).width + 12;
                 const textY = y > 26 ? y - 26 : y;
 
-                ctx.fillStyle = "#00aa44";
+                ctx.fillStyle = object.is_evidence ? "#00aa44" : "#6b7280";
                 ctx.fillRect(x, textY, textWidth, 26);
 
                 ctx.fillStyle = "#ffffff";
@@ -230,6 +358,9 @@
             const list = document.getElementById("objectList");
             list.replaceChildren();
 
+            document.getElementById("sentence").textContent =
+                result.sentence;
+
             if (result.detections.length === 0) {
                 const item = document.createElement("li");
                 item.textContent = "No objects recognized";
@@ -242,7 +373,8 @@
 
                 item.textContent =
                     object.label + " — " +
-                    Math.round(object.confidence * 100) + "%";
+                    Math.round(object.confidence * 100) + "%" +
+                    (object.is_evidence ? "" : " (context)");
 
                 list.appendChild(item);
             }

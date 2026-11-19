@@ -1,6 +1,8 @@
+import copy
 import os
 import threading
-from collections import Counter
+from collections import defaultdict
+from datetime import datetime, timezone
 from pathlib import Path
 
 import clip
@@ -9,6 +11,10 @@ import numpy as np
 import torch
 from PIL import Image
 from ultralytics import YOLOWorld
+
+from app.divisions import (
+    COMMON_OBJECTS, DEFAULT_DIVISION, DIVISIONS, division_classes
+)
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 WEIGHTS_DIR = BASE_DIR / "weights"
@@ -20,74 +26,33 @@ CONFIDENCE = float(os.getenv("VISION_CONFIDENCE", "0.25"))
 # Second-stage check: CLIP looks at each cropped box and may rename it
 # when it is at least this sure AND gives the detector's label less
 # than RELABEL_MAX_ORIGINAL probability.
-RELABEL_MIN_CONFIDENCE = float(os.getenv("VISION_RELABEL_MIN", "0.6"))
+RELABEL_MIN_CONFIDENCE = float(os.getenv("VISION_RELABEL_MIN", "0.5"))
 RELABEL_MAX_ORIGINAL = 0.1
+
+# Boxes the detector calls "person" contain whatever the person holds,
+# so CLIP would name the held object instead; never rename these.
+NEVER_RELABEL = {"person"}
 
 # Ignore boxes covering almost the whole frame (usually background).
 MAX_BOX_AREA = 0.85
 
-# label -> description. The label is what the user sees; the
-# description is what the AI models are told to look for. Edit freely.
-CLASSES = {
-    # Toxicology / evidence items
-    "blister pack": "blister pack of pills",
-    "pill": "single pill or tablet",
-    "capsule": "medicine capsule",
-    "pill bottle": "pill bottle",
-    "medicine box": "medicine box packaging",
-    "syringe": "syringe",
-    "needle": "hypodermic needle",
-    "vial": "small glass vial",
-    "glass bottle": "glass bottle",
-    "plastic bag": "small plastic bag",
-    "powder": "white powder",
-    "spoon": "spoon",
-    "lighter": "cigarette lighter",
-    "pipe": "smoking pipe",
-    "test tube": "test tube",
-    "glove": "latex glove",
-    "envelope": "paper envelope",
-    # Common objects
-    "person": "person",
-    "hand": "human hand",
-    "face": "human face",
-    "phone": "smartphone",
-    "cup": "cup",
-    "mug": "mug",
-    "can": "drink can",
-    "bottle": "plastic water bottle",
-    "laptop": "laptop computer",
-    "keyboard": "computer keyboard",
-    "mouse": "computer mouse",
-    "pen": "pen",
-    "book": "book",
-    "paper": "sheet of paper",
-    "box": "cardboard box",
-    "bag": "handbag",
-    "wallet": "wallet",
-    "key": "key",
-    "knife": "knife",
-    "scissors": "scissors",
-    "watch": "wristwatch",
-    "glasses": "eyeglasses",
-    "chair": "chair",
-    "table": "table",
-}
-
-LABELS = list(CLASSES)
-DESCRIPTIONS = [CLASSES[label] for label in LABELS]
+DISCLAIMER = (
+    "Visual candidates only. Appearance cannot establish chemical, "
+    "biological or ballistic identity; confirm by laboratory analysis "
+    "and expert review."
+)
 
 _lock = threading.Lock()
+_division_models = {}
 
 # Ultralytics resolves weights/clip relative to the working directory,
-# so load both models from the project root.
+# so load models from the project root.
 _cwd = os.getcwd()
 try:
     os.chdir(BASE_DIR)
     WEIGHTS_DIR.mkdir(exist_ok=True)
 
-    detector = YOLOWorld(str(MODEL_PATH))
-    detector.set_classes(DESCRIPTIONS)
+    _base_detector = YOLOWorld(str(MODEL_PATH))
 
     clip_model, clip_preprocess = clip.load(
         "ViT-B/32",
@@ -95,18 +60,46 @@ try:
         download_root=str(WEIGHTS_DIR / "clip")
     )
     clip_model.eval()
-
-    with torch.no_grad():
-        _text = clip_model.encode_text(
-            clip.tokenize([f"a photo of a {d}" for d in DESCRIPTIONS])
-        )
-        TEXT_FEATURES = _text / _text.norm(dim=-1, keepdim=True)
 finally:
     os.chdir(_cwd)
 
 
-def _clip_scores(frame, boxes):
-    """Return a CLIP probability vector over LABELS for each box crop."""
+def _get_division_model(division: str):
+    """Detector + CLIP text features for a division (built once, cached)."""
+    if division in _division_models:
+        return _division_models[division]
+
+    classes = division_classes(division)
+    labels = list(classes)
+    descriptions = [classes[label] for label in labels]
+
+    cwd = os.getcwd()
+    try:
+        os.chdir(BASE_DIR)
+        detector = copy.deepcopy(_base_detector)
+        detector.set_classes(descriptions)
+    finally:
+        os.chdir(cwd)
+
+    with torch.no_grad():
+        text = clip_model.encode_text(
+            clip.tokenize([f"a photo of a {d}" for d in descriptions])
+        )
+        text_features = text / text.norm(dim=-1, keepdim=True)
+
+    _division_models[division] = (detector, labels, classes, text_features)
+    return _division_models[division]
+
+
+def warm_up(divisions=None):
+    """Build division models ahead of time so first frames are fast."""
+    with _lock:
+        for division in divisions or DIVISIONS:
+            _get_division_model(division)
+
+
+def _clip_scores(frame, boxes, text_features):
+    """Return a CLIP probability vector over labels for each box crop."""
     height, width = frame.shape[:2]
     crops = []
 
@@ -124,12 +117,62 @@ def _clip_scores(frame, boxes):
     with torch.no_grad():
         image_features = clip_model.encode_image(torch.stack(crops))
         image_features /= image_features.norm(dim=-1, keepdim=True)
-        logits = 100.0 * image_features @ TEXT_FEATURES.T
+        logits = 100.0 * image_features @ text_features.T
 
     return logits.softmax(dim=-1)
 
 
-def analyze_frame(image_bytes: bytes):
+def _summarize(detections, classes):
+    """Group detections into evidence items and context objects."""
+    groups = defaultdict(list)
+    for d in detections:
+        groups[d["label"]].append(d["confidence"])
+
+    evidence, context = [], []
+    for label, confs in groups.items():
+        item = {
+            "label": label,
+            "description": classes[label],
+            "count": len(confs),
+            "max_confidence": round(max(confs), 3),
+        }
+        (context if label in COMMON_OBJECTS else evidence).append(item)
+
+    evidence.sort(key=lambda i: i["max_confidence"], reverse=True)
+    context.sort(key=lambda i: i["max_confidence"], reverse=True)
+    return evidence, context
+
+
+def build_sentence(division_name, evidence, context):
+    """Plain-language observation for a downstream AI system."""
+    if evidence:
+        items = ", ".join(
+            f"{i['count']} x {i['label']} "
+            f"({round(i['max_confidence'] * 100)}% confidence)"
+            for i in evidence
+        )
+        sentence = (
+            f"{division_name} visual scan: observed possible "
+            f"evidence items: {items}."
+        )
+    else:
+        sentence = (
+            f"{division_name} visual scan: no evidence items "
+            f"were recognized."
+        )
+
+    if context:
+        sentence += " Also visible: " + ", ".join(
+            i["label"] for i in context
+        ) + "."
+
+    return sentence + " " + DISCLAIMER
+
+
+def analyze_frame(image_bytes: bytes, division: str = DEFAULT_DIVISION):
+    if division not in DIVISIONS:
+        raise ValueError(f"Unsupported division: {division}")
+
     data = np.frombuffer(image_bytes, np.uint8)
     frame = cv2.imdecode(data, cv2.IMREAD_COLOR)
 
@@ -143,6 +186,10 @@ def analyze_frame(image_bytes: bytes):
 
     # Models are shared across requests; process one frame at a time.
     with _lock:
+        detector, labels, classes, text_features = (
+            _get_division_model(division)
+        )
+
         result = detector.predict(
             frame,
             conf=CONFIDENCE,
@@ -167,42 +214,53 @@ def analyze_frame(image_bytes: bytes):
             candidates.append(([x1, y1, x2, y2], int(cls), conf))
 
         scores = (
-            _clip_scores(frame, [c[0] for c in candidates])
+            _clip_scores(
+                frame, [c[0] for c in candidates], text_features
+            )
             if candidates else []
         )
 
     detections = []
 
     for (box, cls, conf), probs in zip(candidates, scores):
-        label = LABELS[cls]
+        label = labels[cls]
         detector_label = label
         best = int(probs.argmax())
         best_prob = float(probs[best])
 
         if (
-            best != cls
+            label not in NEVER_RELABEL
+            and best != cls
             and best_prob >= RELABEL_MIN_CONFIDENCE
             and float(probs[cls]) < RELABEL_MAX_ORIGINAL
         ):
-            label = LABELS[best]
+            label = labels[best]
             conf = best_prob
 
         detections.append({
             "label": label,
             "confidence": round(conf, 3),
             "box": box,
+            "is_evidence": label not in COMMON_OBJECTS,
             "detector_label": detector_label,
-            "verified_by_clip": label == LABELS[best],
+            "verified_by_clip": label == labels[best],
         })
 
     detections.sort(key=lambda d: d["confidence"], reverse=True)
 
+    division_name = DIVISIONS[division]["name"]
+    evidence, context = _summarize(detections, classes)
+
     return {
-        "mode": "open_vocabulary_detection",
+        "division": division,
+        "division_name": division_name,
+        "analyzed_at": datetime.now(timezone.utc).isoformat(),
         "width": width,
         "height": height,
         "count": len(detections),
-        "summary": dict(Counter(d["label"] for d in detections)),
         "detections": detections,
-        "requires_expert_review": True
+        "evidence": evidence,
+        "context_objects": context,
+        "sentence": build_sentence(division_name, evidence, context),
+        "requires_expert_review": True,
     }

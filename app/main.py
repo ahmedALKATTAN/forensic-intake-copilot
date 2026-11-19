@@ -13,7 +13,10 @@ import threading
 import webbrowser
 from contextlib import asynccontextmanager
 from typing import Optional
-from app.vision_service import analyze_frame
+from app.vision_service import analyze_frame, warm_up
+from app.divisions import DIVISIONS, DEFAULT_DIVISION
+import uuid
+import httpx
 
 from app.speech_service import transcribe_audio
 MAX_SIZE = 20 * 1024 * 1024
@@ -24,6 +27,11 @@ ALLOWED_EXTENSIONS = {
 BASE_DIR = Path(__file__).resolve().parent.parent
 MICROPHONE_PAGE = BASE_DIR / "microphone.html"
 APP_URL = os.getenv("APP_URL", "http://127.0.0.1:8000/vision")
+MAX_IMAGE_SIZE = 5 * 1024 * 1024
+
+# Where captured evidence records are sent (your backend AI system).
+# Leave unset to only return the record to the page.
+DOWNSTREAM_AI_URL = os.getenv("DOWNSTREAM_AI_URL")
 
 
 def open_app_in_browser():
@@ -46,6 +54,9 @@ def open_app_in_browser():
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Prepare every division's model before accepting requests, so the
+    # first frame after switching division is not slow.
+    await run_in_threadpool(warm_up)
     open_app_in_browser()
     yield
 
@@ -124,31 +135,100 @@ def vision_page():
     return FileResponse(BASE_DIR / "vision.html")
 
 
-@app.post("/api/vision/analyze")
-async def analyze_vision(file: UploadFile = File(...)):
-    if file.content_type not in (
-        "image/jpeg",
-        "image/png"
-    ):
+async def _read_image(file: UploadFile) -> bytes:
+    if file.content_type not in ("image/jpeg", "image/png"):
         raise HTTPException(
             status_code=400,
             detail="JPEG or PNG required"
         )
 
-    image = await file.read(5 * 1024 * 1024 + 1)
+    image = await file.read(MAX_IMAGE_SIZE + 1)
 
-    if len(image) > 5 * 1024 * 1024:
+    if len(image) > MAX_IMAGE_SIZE:
         raise HTTPException(
             status_code=413,
             detail="Image too large"
         )
 
-    try:
-        return await run_in_threadpool(
-            analyze_frame, image
-        )
-    except ValueError as error:
+    return image
+
+
+async def _run_analysis(image: bytes, division: str) -> dict:
+    if division not in DIVISIONS:
         raise HTTPException(
             status_code=400,
-            detail=str(error)
+            detail="Invalid division. See /api/vision/divisions"
         )
+
+    try:
+        return await run_in_threadpool(analyze_frame, image, division)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error))
+
+
+@app.get("/api/vision/divisions")
+def get_divisions():
+    return [
+        {
+            "id": key,
+            "name": value["name"],
+            "classes": list(value["classes"])
+        }
+        for key, value in DIVISIONS.items()
+    ]
+
+
+@app.post("/api/vision/analyze")
+async def analyze_vision(
+    file: UploadFile = File(...),
+    division: str = Form(DEFAULT_DIVISION)
+):
+    """Live preview: analyze one camera frame (called every ~1s)."""
+    image = await _read_image(file)
+    return await _run_analysis(image, division)
+
+
+@app.post("/api/vision/capture")
+async def capture_evidence(
+    file: UploadFile = File(...),
+    division: str = Form(DEFAULT_DIVISION),
+    case_id: Optional[str] = Form(None),
+    notes: Optional[str] = Form(None)
+):
+    """Final capture: build the hand-off record for the downstream AI.
+
+    If DOWNSTREAM_AI_URL is set, the record is POSTed there as JSON.
+    """
+    image = await _read_image(file)
+    result = await _run_analysis(image, division)
+
+    record = {
+        "source": "clims-vision",
+        "schema_version": 1,
+        "capture_id": str(uuid.uuid4()),
+        "case_id": case_id,
+        "notes": notes,
+        "division": result["division"],
+        "division_name": result["division_name"],
+        "captured_at": result["analyzed_at"],
+        "sentence": result["sentence"],
+        "evidence": result["evidence"],
+        "context_objects": result["context_objects"],
+        "detections": result["detections"],
+        "image": {"width": result["width"], "height": result["height"]},
+        "requires_expert_review": True,
+    }
+
+    forwarded = {"enabled": bool(DOWNSTREAM_AI_URL)}
+
+    if DOWNSTREAM_AI_URL:
+        try:
+            async with httpx.AsyncClient(timeout=10) as client:
+                response = await client.post(DOWNSTREAM_AI_URL, json=record)
+            forwarded["status_code"] = response.status_code
+            forwarded["ok"] = response.is_success
+        except httpx.HTTPError as error:
+            forwarded["ok"] = False
+            forwarded["error"] = str(error)
+
+    return {**record, "forwarded": forwarded}

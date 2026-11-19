@@ -4,6 +4,7 @@ faster-whisper
 python-multipart
 huggingface_hub
 numpy
+httpx
 # Vision: YOLO-World (installs torch and opencv-python)
 ultralytics
 # CLIP text encoder used by YOLO-World to understand object names
