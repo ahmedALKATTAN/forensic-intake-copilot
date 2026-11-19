@@ -16,7 +16,6 @@ from typing import Optional
 from app.vision_service import analyze_frame
 
 from app.speech_service import transcribe_audio
-
 MAX_SIZE = 20 * 1024 * 1024
 ALLOWED_EXTENSIONS = {
     ".wav", ".mp3", ".m4a", ".flac",
@@ -24,7 +23,7 @@ ALLOWED_EXTENSIONS = {
 }
 BASE_DIR = Path(__file__).resolve().parent.parent
 MICROPHONE_PAGE = BASE_DIR / "microphone.html"
-APP_URL = os.getenv("APP_URL", "http://127.0.0.1:8000/")
+APP_URL = os.getenv("APP_URL", "http://127.0.0.1:8000/vision")
 
 
 def open_app_in_browser():
