@@ -4,6 +4,7 @@ from fastapi import (
     Form, HTTPException
 )
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import FileResponse
 from pathlib import Path
 import tempfile
 import os
@@ -16,32 +17,36 @@ from typing import Optional
 from app.speech_service import transcribe_audio
 
 MAX_SIZE = 20 * 1024 * 1024
-ALLOWED_EXTENSIONS = {".wav", ".mp3", ".m4a", ".flac"}
+ALLOWED_EXTENSIONS = {
+    ".wav", ".mp3", ".m4a", ".flac",
+    ".webm", ".mp4"
+}
+BASE_DIR = Path(__file__).resolve().parent.parent
+MICROPHONE_PAGE = BASE_DIR / "microphone.html"
+APP_URL = os.getenv("APP_URL", "http://127.0.0.1:8000/")
 
-SWAGGER_URL = os.getenv("SWAGGER_URL", "http://127.0.0.1:8000/docs")
 
-
-def open_swagger_in_browser():
-    """Open Swagger UI once per server run (not again on every --reload)."""
-    if os.getenv("OPEN_SWAGGER", "1") == "0":
+def open_app_in_browser():
+    """Open the app page once per server run (not again on every --reload)."""
+    if os.getenv("OPEN_BROWSER", "1") == "0":
         return
 
     # With --reload, each restart is a new child of the same reloader
     # process, so key the marker on the parent PID to open only once.
     parent = multiprocessing.parent_process()
     run_id = parent.pid if parent else os.getpid()
-    marker = Path(tempfile.gettempdir()) / f"swagger_opened_{run_id}"
+    marker = Path(tempfile.gettempdir()) / f"clims_opened_{run_id}"
 
     if marker.exists():
         return
     marker.touch()
 
-    threading.Timer(1.0, webbrowser.open, args=[SWAGGER_URL]).start()
+    threading.Timer(1.0, webbrowser.open, args=[APP_URL]).start()
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    open_swagger_in_browser()
+    open_app_in_browser()
     yield
 
 
@@ -51,8 +56,13 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-@app.get("/")
+@app.get("/", include_in_schema=False)
 def home():
+    return FileResponse(MICROPHONE_PAGE)
+
+
+@app.get("/health")
+def health():
     return {"message": "CLIMS Speech AI is running"}
 
 @app.post("/api/speech/transcribe")

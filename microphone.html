@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta charset="UTF-8">
+    <title>CLIMS Speech AI</title>
+</head>
+
+<body>
+    <h2>CLIMS Toxicology Speech AI</h2>
+
+    <select id="language">
+        <option value="en">English</option>
+        <option value="tr">Turkish</option>
+        <option value="ar">Arabic</option>
+    </select>
+
+    <button id="start">Start Recording</button>
+    <button id="stop" disabled>Stop & Transcribe</button>
+
+    <p id="status">Ready</p>
+    <h3>Transcription</h3>
+    <pre id="result"></pre>
+
+    <script>
+        let recorder;
+        let stream;
+        let chunks = [];
+
+        const start = document.getElementById("start");
+        const stop = document.getElementById("stop");
+        const status = document.getElementById("status");
+        const result = document.getElementById("result");
+
+        start.onclick = async () => {
+            try {
+                stream = await navigator.mediaDevices
+                    .getUserMedia({ audio: true });
+
+                const types = [
+                    "audio/webm",
+                    "audio/mp4"
+                ];
+
+                const mimeType = types.find(
+                    type => MediaRecorder.isTypeSupported(type)
+                );
+
+                recorder = new MediaRecorder(
+                    stream,
+                    mimeType ? { mimeType } : {}
+                );
+
+                chunks = [];
+
+                recorder.ondataavailable = event => {
+                    if (event.data.size > 0) {
+                        chunks.push(event.data);
+                    }
+                };
+
+                recorder.onstop = async () => {
+                    stream.getTracks().forEach(track => track.stop());
+
+                    const type = recorder.mimeType;
+                    const extension = type.includes("mp4")
+                        ? "mp4" : "webm";
+
+                    const blob = new Blob(chunks, { type });
+                    const data = new FormData();
+
+                    data.append("file", blob, "recording." + extension);
+                    data.append(
+                        "language",
+                        document.getElementById("language").value
+                    );
+
+                    status.textContent = "Transcribing...";
+
+                    try {
+                        const response = await fetch(
+                            "/api/speech/transcribe",
+                            { method: "POST", body: data }
+                        );
+
+                        const output = await response.json();
+
+                        if (!response.ok) {
+                            throw new Error(
+                                output.detail || "Transcription failed"
+                            );
+                        }
+
+                        result.textContent = output.transcript;
+                        status.textContent = "Completed";
+                    } catch (error) {
+                        status.textContent = "Error: " + error.message;
+                    } finally {
+                        start.disabled = false;
+                    }
+                };
+
+                recorder.start();
+                start.disabled = true;
+                stop.disabled = false;
+                status.textContent = "Recording...";
+                result.textContent = "";
+            } catch (error) {
+                status.textContent = "Error: " + error.message;
+                if (stream) {
+                    stream.getTracks().forEach(track => track.stop());
+                }
+            }
+        };
+
+        stop.onclick = () => {
+            stop.disabled = true;
+            recorder.stop();
+        };
+    </script>
+</body>
+
+</html>
