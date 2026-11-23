@@ -281,7 +281,7 @@ def final_question(session):
 
     lines.append(
         "Do you approve this draft? "
-        "Nothing will be saved to CLIMS."
+        "Nothing will be saved to AI Agent."
     )
     return "\n".join(lines)
 
@@ -531,7 +531,7 @@ def handle(session, message):
             return response(
                 session,
                 "All evidence records are approved as a draft. "
-                "Nothing has been saved to CLIMS."
+                "Nothing has been saved to AI Agent."
             )
 
         if text in NO:

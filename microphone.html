@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>CLIMS Speech AI</title>
+    <title>AI Agent Speech</title>
     <style>
         :root {
             --bg: #f4f6f9;
@@ -413,7 +413,7 @@
                 </svg>
             </div>
             <div>
-                <h1>CLIMS Speech AI</h1>
+                <h1>AI Agent Speech</h1>
                 <p>Forensic laboratory dictation &amp; transcription</p>
             </div>
             <span class="badge">Laboratory Use</span>
@@ -453,7 +453,7 @@
                     </div>
 
                     <div class="field">
-                        <label for="field_context">CLIMS Field</label>
+                        <label for="field_context">AI Agent Field</label>
                         <select id="field_context">
                             <option value="general">General Dictation</option>
                             <option value="case_kind">Case Kind</option>
@@ -521,7 +521,7 @@
         <!-- CLIMS Conversational AI -->
         <section class="card" aria-labelledby="agent-title">
             <div class="card-header">
-                <h2 id="agent-title">CLIMS AI Conversation</h2>
+                <h2 id="agent-title">AI Agent Conversation</h2>
                 <button type="button" id="agentReset" class="btn btn-ghost">
                     New Conversation
                 </button>
@@ -584,7 +584,7 @@
         justify-content: space-between;
         margin-bottom: 10px;
     ">
-                        <strong>CLIMS Evidence JSON</strong>
+                        <strong>AI Agent Evidence JSON</strong>
 
                         <button type="button" class="btn btn-ghost" id="copyEvidenceJson">
                             Copy JSON
@@ -613,7 +613,7 @@
             </div>
         </section>
 
-        <p class="footer-note">Review all transcriptions before entering them into CLIMS records.</p>
+        <p class="footer-note">Review all transcriptions before entering them into AI Agent records.</p>
     </main>
 
     <script>
@@ -968,7 +968,7 @@
 
                     addMessage(
                         "assistant",
-                        "Hello. I am your CLIMS Evidence Assistant. " +
+                        "Hello. I am your AI Agent Evidence Assistant. " +
                         "Tell me what evidence you would like to create."
                     );
                 });
