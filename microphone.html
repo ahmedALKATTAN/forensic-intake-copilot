@@ -555,9 +555,15 @@
                     border-radius:8px;
                 ">
 
-                    <button class="btn btn-primary" type="submit" id="agentSend">
+
+                    <button type="button" id="agentMic" class="btn btn-ghost" title="Record voice message">
+                        🎤 Record
+                    </button>
+
+                    <button type="submit" id="agentSend" class="btn btn-primary">
                         Send
                     </button>
+
                 </form>
 
                 <div style="margin-top:12px;display:flex;gap:8px;">
@@ -989,6 +995,165 @@
                         console.error("Copy failed:", error);
                     }
                 });
+
+
+            /* Conversation Voice Recording */
+
+            const agentMic = document.getElementById("agentMic");
+
+            let chatRecorder = null;
+            let chatStream = null;
+            let chatChunks = [];
+            let chatTranscribing = false;
+
+            agentMic.addEventListener("click", async () => {
+                if (busy || chatTranscribing) return;
+
+                // Stop recording
+                if (
+                    chatRecorder &&
+                    chatRecorder.state === "recording"
+                ) {
+                    agentMic.disabled = true;
+                    agentMic.textContent = "Processing...";
+                    chatRecorder.stop();
+                    return;
+                }
+
+                try {
+                    chatStream = await navigator.mediaDevices.getUserMedia({
+                        audio: true
+                    });
+
+                    const formats = ["audio/webm", "audio/mp4"];
+
+                    const supportedType = formats.find(
+                        type => MediaRecorder.isTypeSupported(type)
+                    );
+
+                    chatRecorder = new MediaRecorder(
+                        chatStream,
+                        supportedType ? { mimeType: supportedType } : {}
+                    );
+
+                    chatChunks = [];
+
+                    chatRecorder.ondataavailable = event => {
+                        if (event.data.size > 0) {
+                            chatChunks.push(event.data);
+                        }
+                    };
+
+                    chatRecorder.onstop = async () => {
+                        chatTranscribing = true;
+
+                        if (chatStream) {
+                            chatStream.getTracks().forEach(
+                                track => track.stop()
+                            );
+                            chatStream = null;
+                        }
+
+                        sendBtn.disabled = true;
+                        agentStatus.textContent = "Transcribing your voice...";
+
+                        try {
+                            const type = chatRecorder.mimeType;
+                            const extension = type.includes("mp4")
+                                ? "mp4" : "webm";
+
+                            const audioBlob = new Blob(
+                                chatChunks,
+                                { type }
+                            );
+
+                            const formData = new FormData();
+
+                            formData.append(
+                                "file",
+                                audioBlob,
+                                "conversation." + extension
+                            );
+
+                            const language =
+                                document.getElementById("language").value;
+
+                            if (language) {
+                                formData.append("language", language);
+                            }
+
+                            formData.append(
+                                "division",
+                                document.getElementById("division").value
+                            );
+
+                            formData.append("field_context", "general");
+
+                            const response = await fetch(
+                                "/api/speech/transcribe",
+                                {
+                                    method: "POST",
+                                    body: formData
+                                }
+                            );
+
+                            const data = await response.json();
+
+                            if (!response.ok) {
+                                throw new Error(
+                                    typeof data.detail === "string"
+                                        ? data.detail
+                                        : "Speech recognition failed"
+                                );
+                            }
+
+                            if (!data.transcript?.trim()) {
+                                throw new Error("No speech was recognized.");
+                            }
+
+                            // Fill the conversation input.
+                            // User can review before sending.
+                            input.value = data.transcript;
+                            input.focus();
+
+                            agentStatus.textContent =
+                                "Voice recognized. Review and press Send.";
+
+                        } catch (error) {
+                            agentStatus.textContent =
+                                "Recording error: " + error.message;
+
+                        } finally {
+                            chatTranscribing = false;
+                            chatRecorder = null;
+                            chatChunks = [];
+
+                            agentMic.disabled = false;
+                            agentMic.textContent = "🎤 Record";
+
+                            sendBtn.disabled = busy;
+                        }
+                    };
+
+                    chatRecorder.start();
+
+                    agentMic.textContent = "⏹ Stop";
+                    agentStatus.textContent = "Recording your voice...";
+
+                } catch (error) {
+                    if (chatStream) {
+                        chatStream.getTracks().forEach(
+                            track => track.stop()
+                        );
+                        chatStream = null;
+                    }
+
+                    agentMic.textContent = "🎤 Record";
+                    agentStatus.textContent =
+                        "Microphone error: " + error.message;
+                }
+            });
+
 
         })();
     </script>
