@@ -101,6 +101,65 @@
         #capture {
             background: #15803d;
         }
+
+        /* Two columns: camera + results on the left, live JSON on the right */
+        .layout {
+            display: grid;
+            grid-template-columns: minmax(0, 3fr) minmax(320px, 2fr);
+            gap: 20px;
+            max-width: 1500px;
+            margin: 0 auto;
+            align-items: start;
+        }
+
+        .layout .panel {
+            max-width: none;
+            margin: 0 0 20px;
+        }
+
+        #details {
+            position: sticky;
+            top: 16px;
+            display: flex;
+            flex-direction: column;
+            max-height: calc(100vh - 32px);
+        }
+
+        #details #objectJson {
+            flex: 1;
+            max-height: none;
+            min-height: 300px;
+        }
+
+        @media (max-width: 1000px) {
+            .layout { grid-template-columns: 1fr; }
+            #details { position: static; max-height: 70vh; }
+        }
+
+        .json-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .json-header button {
+            padding: 6px 14px;
+            margin: 0;
+            font-size: 13px;
+        }
+
+        #objectJson {
+            text-align: left;
+            background: #111827;
+            color: #e5e7eb;
+            padding: 14px;
+            border-radius: 6px;
+            max-height: 420px;
+            overflow: auto;
+            font-size: 13px;
+            line-height: 1.5;
+            margin: 0;
+        }
     </style>
 </head>
 
@@ -108,6 +167,8 @@
 
     <h2>AI Agent Evidence Vision</h2>
 
+    <div class="layout">
+    <div class="left-col">
     <div class="panel">
         <div class="controls">
             <label>
@@ -148,6 +209,16 @@
     <div class="panel" id="captured" hidden>
         <h3>Captured Record (sent to backend AI)</h3>
         <pre id="captureResult"></pre>
+    </div>
+    </div>
+
+    <aside class="panel" id="details">
+        <div class="json-header">
+            <h3>Live Object Details (JSON)</h3>
+            <button id="copyJson" type="button" onclick="copyObjectJson()">Copy JSON</button>
+        </div>
+        <pre id="objectJson">{ "objects": [] }</pre>
+    </aside>
     </div>
 
     <script>
@@ -304,6 +375,7 @@
 
                 drawDetections(result);
                 updateObjects(result);
+                updateObjectJson(result);
 
                 document.getElementById("status").textContent =
                     "AI recognition running";
@@ -384,6 +456,58 @@
             }
         }
 
+        function buildObjectDetails(result) {
+            // label -> description comes from the grouped summaries.
+            const descriptions = {};
+            for (const group of [...result.evidence, ...result.context_objects]) {
+                descriptions[group.label] = group.description;
+            }
+
+            return {
+                division: result.division_name,
+                case_id: document.getElementById("caseId").value.trim() || null,
+                analyzed_at: result.analyzed_at,
+                object_count: result.count,
+                objects: result.detections.map((object, index) => {
+                    const [x1, y1, x2, y2] = object.box;
+                    return {
+                        object_id: index + 1,
+                        evidence_type: object.label,
+                        description: descriptions[object.label] || object.label,
+                        category: object.is_evidence ? "evidence" : "context",
+                        confidence: object.confidence,
+                        confidence_percent: Math.round(object.confidence * 100) + "%",
+                        detector_label: object.detector_label,
+                        verified_by_clip: object.verified_by_clip,
+                        bounding_box: {
+                            x1, y1, x2, y2,
+                            width: x2 - x1,
+                            height: y2 - y1
+                        }
+                    };
+                }),
+                requires_expert_review: true
+            };
+        }
+
+        function updateObjectJson(result) {
+            document.getElementById("objectJson").textContent =
+                JSON.stringify(buildObjectDetails(result), null, 2);
+        }
+
+        async function copyObjectJson() {
+            const button = document.getElementById("copyJson");
+            try {
+                await navigator.clipboard.writeText(
+                    document.getElementById("objectJson").textContent
+                );
+                button.textContent = "Copied";
+            } catch {
+                button.textContent = "Copy failed";
+            }
+            setTimeout(() => { button.textContent = "Copy JSON"; }, 1500);
+        }
+
         function stopCamera() {
             clearInterval(timer);
             timer = null;
@@ -401,6 +525,7 @@
 
             document.getElementById("count").textContent = "0";
             document.getElementById("objectList").replaceChildren();
+            document.getElementById("objectJson").textContent = '{ "objects": [] }';
             document.getElementById("status").textContent =
                 "Camera stopped";
         }
