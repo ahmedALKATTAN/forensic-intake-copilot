@@ -841,49 +841,41 @@
                 messages.scrollTop = messages.scrollHeight;
             }
 
+
             function displayDraft(data) {
+                const draft = data.draft || {};
+                const records = draft.records || [];
 
-                function displayDraft(data) {
-                    const draft = data.draft || {};
-                    const records = draft.records || [];
+                const evidenceJSON = {
+                    action: data.intent || "create_evidence",
+                    status: data.status || "pending",
+                    total_evidence: records.length,
+                    evidences: records.map(record => ({
+                        evidence_number: record.evidence_number ?? null,
+                        evidence_class: record.evidence_class ??
+                            draft.evidence_class ?? null,
+                        evidence_type: record.evidence_type ??
+                            draft.evidence_type ?? null,
+                        quantity: record.quantity ?? 1,
+                        description: record.description ?? null,
+                        confirmed: record.confirmed === true &&
+                            record.number_confirmed === true
+                    })),
+                    saved_to_clims: data.saved_to_clims === true
+                };
 
-                    const evidenceJSON = {
-                        action: data.intent || "create_evidence",
-                        status: data.status || "pending",
+                const jsonElement = document.getElementById("agentDraft");
 
-                        total_evidence: records.length,
-
-                        evidences: records.map((record) => ({
-                            evidence_number: record.evidence_number ?? null,
-
-                            evidence_class:
-                                record.evidence_class ??
-                                draft.evidence_class ??
-                                null,
-
-                            evidence_type:
-                                record.evidence_type ??
-                                draft.evidence_type ??
-                                null,
-
-                            quantity: record.quantity ?? 1,
-
-                            description: record.description ?? null,
-
-                            confirmed: record.confirmed === true &&
-                                record.number_confirmed === true
-                        })),
-
-                        saved_to_clims: data.saved_to_clims === true
-                    };
-
-                    draftBox.textContent = JSON.stringify(
-                        evidenceJSON,
-                        null,
-                        2
-                    );
+                if (!jsonElement) {
+                    console.error("agentDraft element not found");
+                    return;
                 }
 
+                jsonElement.textContent = JSON.stringify(
+                    evidenceJSON,
+                    null,
+                    2
+                );
             }
 
             async function sendToAgent(message) {
