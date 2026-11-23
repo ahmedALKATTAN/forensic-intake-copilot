@@ -1,0 +1,22 @@
+services:
+  ai-agent:
+    build: .
+    image: ai-agent-speech-vision:latest
+    container_name: ai-agent
+    ports:
+      # host:container. Change the host side with APP_PORT, e.g.
+      #   APP_PORT=8095 docker compose up
+      - "${APP_PORT:-8090}:8000"
+    volumes:
+      # Whisper speech model (must exist: models/whisper-small)
+      - ./models:/app/models:ro
+      # YOLO-World, CLIP and EasyOCR models (downloaded here if missing)
+      - ./weights:/app/weights
+    environment:
+      OPEN_BROWSER: "0"
+      # Optional: where "Capture & Send" forwards evidence records.
+      # DOWNSTREAM_AI_URL: "http://your-backend:9000/evidence"
+      # Optional tuning (defaults shown):
+      # VISION_CONFIDENCE: "0.25"
+      # OCR_MAX_OBJECTS: "3"
+    restart: unless-stopped
