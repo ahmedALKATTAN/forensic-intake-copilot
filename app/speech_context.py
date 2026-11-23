@@ -66,13 +66,12 @@ def build_speech_prompt(
             FIELD_TERMS[field_context].get(language, [])
         )
 
-    # Evidence-type vocabulary depends on evidence class
+    # Evidence-type vocabulary depends on evidence class. Put it first so
+    # it is never cut off by the length limit below.
     if field_context == "evidence_type" and evidence_class:
-        terms.extend(
-            EVIDENCE_TYPE_TERMS[evidence_class].get(
-                language, []
-            )
-        )
+        terms = EVIDENCE_TYPE_TERMS[evidence_class].get(
+            language, []
+        ) + terms
 
     # Remove duplicates without changing order
     unique_terms = list(dict.fromkeys(terms))

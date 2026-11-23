@@ -13,7 +13,7 @@ from PIL import Image
 from ultralytics import YOLOWorld
 
 from app.divisions import (
-    COMMON_OBJECTS, DEFAULT_DIVISION, DIVISIONS, division_classes
+    DEFAULT_DIVISION, DIVISIONS, division_classes, is_evidence_label
 )
 from app.ocr_service import read_object_text
 
@@ -127,7 +127,7 @@ def _clip_scores(frame, boxes, text_features):
     return logits.softmax(dim=-1)
 
 
-def _summarize(detections, classes):
+def _summarize(detections, classes, division):
     """Group detections into evidence items and context objects."""
     groups = defaultdict(list)
     for d in detections:
@@ -141,7 +141,8 @@ def _summarize(detections, classes):
             "count": len(confs),
             "max_confidence": round(max(confs), 3),
         }
-        (context if label in COMMON_OBJECTS else evidence).append(item)
+        is_evidence = is_evidence_label(division, label)
+        (evidence if is_evidence else context).append(item)
 
     evidence.sort(key=lambda i: i["max_confidence"], reverse=True)
     context.sort(key=lambda i: i["max_confidence"], reverse=True)
@@ -289,7 +290,7 @@ def analyze_frame(
             "label": label,
             "confidence": round(conf, 3),
             "box": box,
-            "is_evidence": label not in COMMON_OBJECTS,
+            "is_evidence": is_evidence_label(division, label),
             "detector_label": detector_label,
             "verified_by_clip": label == labels[best],
         })
@@ -297,7 +298,7 @@ def analyze_frame(
     detections.sort(key=lambda d: d["confidence"], reverse=True)
 
     division_name = DIVISIONS[division]["name"]
-    evidence, context = _summarize(detections, classes)
+    evidence, context = _summarize(detections, classes, division)
 
     sentence = build_sentence(division_name, evidence, context)
     if read_text:

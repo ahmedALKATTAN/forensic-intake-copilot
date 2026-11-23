@@ -174,9 +174,12 @@ FIELD_TERMS = {
         ]
     },
     "evidence_class": {
-        "en": ["biological", "chemical", "physical", "digital"],
-        "tr": ["biyolojik", "kimyasal", "fiziksel", "dijital"],
-        "ar": ["بيولوجي", "كيميائي", "مادي", "رقمي"]
+        "en": ["biological", "chemical", "physical", "digital",
+               "financial", "identity document", "document", "firearms"],
+        "tr": ["biyolojik", "kimyasal", "fiziksel", "dijital",
+               "finansal", "kimlik belgesi", "belge", "ateşli silah"],
+        "ar": ["بيولوجي", "كيميائي", "مادي", "رقمي",
+               "مالي", "وثيقة هوية", "مستند", "أسلحة نارية"]
     },
     "evidence_type": {
         "en": ["swab", "tablet", "capsule", "sample"],
@@ -186,10 +189,82 @@ FIELD_TERMS = {
 }
 
 # Examples only — replace with official CLIMS class/type mappings.
+# Words Whisper should expect when dictating the Evidence Type field
+# for each evidence class.
 EVIDENCE_TYPE_TERMS = {
     "biological": {
-        "en": ["anal swab", "buccal swab", "blood sample"],
-        "tr": ["anal sürüntü", "yanak içi sürüntü", "kan örneği"],
-        "ar": ["مسحة شرجية", "مسحة فموية", "عينة دم"]
-    }
+        "en": ["anal swab", "buccal swab", "vaginal swab", "skin swab",
+               "blood sample", "blood tube", "blood stain", "urine sample",
+               "hair sample", "fingernail clipping", "cigarette butt",
+               "sexual assault kit"],
+        "tr": ["anal sürüntü", "yanak içi sürüntü", "vajinal sürüntü",
+               "deri sürüntüsü", "kan örneği", "kan tüpü", "kan lekesi",
+               "idrar örneği", "saç örneği", "tırnak kesiği",
+               "sigara izmariti"],
+        "ar": ["مسحة شرجية", "مسحة فموية", "مسحة مهبلية", "مسحة جلدية",
+               "عينة دم", "أنبوب دم", "بقعة دم", "عينة بول", "عينة شعر",
+               "قلامة أظافر", "عقب سيجارة"]
+    },
+    "chemical": {
+        "en": ["tablet", "capsule", "powder", "plant material",
+               "blister pack", "medicine box", "ampoule", "vial", "syringe",
+               "liquid sample"],
+        "tr": ["tablet", "kapsül", "toz", "bitkisel materyal",
+               "blister ambalaj", "ilaç kutusu", "ampul", "flakon",
+               "enjektör", "sıvı numune"],
+        "ar": ["قرص", "كبسولة", "مسحوق", "مواد نباتية", "شريط أقراص",
+               "علبة دواء", "أمبولة", "قارورة", "حقنة", "عينة سائلة"]
+    },
+    "digital": {
+        "en": ["mobile phone", "laptop", "tablet computer",
+               "desktop computer", "hard drive", "USB flash drive",
+               "memory card", "SIM card", "smartwatch", "digital camera",
+               "CCTV recorder"],
+        "tr": ["cep telefonu", "dizüstü bilgisayar", "tablet bilgisayar",
+               "masaüstü bilgisayar", "sabit disk", "USB bellek",
+               "hafıza kartı", "SIM kart", "akıllı saat",
+               "fotoğraf makinesi"],
+        "ar": ["هاتف محمول", "حاسوب محمول", "جهاز لوحي", "حاسوب مكتبي",
+               "قرص صلب", "فلاشة", "بطاقة ذاكرة", "شريحة", "ساعة ذكية",
+               "كاميرا"]
+    },
+    "financial": {
+        "en": ["banknote", "cash", "coin", "credit card", "debit card",
+               "bank card", "wallet", "bank check"],
+        "tr": ["banknot", "nakit", "madeni para", "kredi kartı",
+               "banka kartı", "cüzdan", "çek"],
+        "ar": ["نقود", "أوراق نقدية", "عملة معدنية", "بطاقة ائتمان",
+               "بطاقة بنكية", "محفظة", "شيك"]
+    },
+    "identity": {
+        "en": ["ID card", "identity card", "passport", "driver license"],
+        "tr": ["kimlik kartı", "pasaport", "ehliyet", "sürücü belgesi"],
+        "ar": ["بطاقة هوية", "جواز سفر", "رخصة قيادة"]
+    },
+    "document": {
+        "en": ["business card", "document", "paper", "handwritten note",
+               "letter", "notebook", "receipt", "invoice", "envelope",
+               "pen", "pencil"],
+        "tr": ["kartvizit", "belge", "evrak", "kağıt", "el yazısı not",
+               "mektup", "defter", "fiş", "fatura", "zarf", "kalem",
+               "kurşun kalem"],
+        "ar": ["بطاقة عمل", "وثيقة", "مستند", "ورقة", "ملاحظة مكتوبة",
+               "رسالة", "دفتر", "إيصال", "فاتورة", "ظرف", "قلم",
+               "قلم رصاص"]
+    },
+    "firearms": {
+        "en": ["handgun", "pistol", "revolver", "rifle", "shotgun",
+               "cartridge case", "bullet", "magazine"],
+        "tr": ["tabanca", "tüfek", "av tüfeği", "kovan", "mermi",
+               "çekirdek", "şarjör"],
+        "ar": ["مسدس", "بندقية", "ظرف فارغ", "رصاصة", "مقذوف", "مخزن"]
+    },
+    "physical": {
+        "en": ["knife", "keys", "watch", "jewelry", "ring", "necklace",
+               "eyeglasses", "clothing", "shoe", "bag", "lighter"],
+        "tr": ["bıçak", "anahtar", "kol saati", "mücevher", "yüzük",
+               "kolye", "gözlük", "giysi", "ayakkabı", "çanta", "çakmak"],
+        "ar": ["سكين", "مفاتيح", "ساعة", "مجوهرات", "خاتم", "قلادة",
+               "نظارة", "ملابس", "حذاء", "حقيبة", "ولاعة"]
+    },
 }

@@ -7,27 +7,234 @@ import uuid
 from threading import RLock
 
 # DEMO ONLY: Replace with official CLIMS class/type IDs.
+
+
+def _plural(word):
+    irregular = {"knife": "knives", "money": "money", "cash": "cash",
+                 "ash": "ash", "jewelry": "jewelry", "powder": "powders"}
+    last = word.split()[-1]
+    if last in irregular:
+        plural = irregular[last]
+    elif last.endswith(("s", "sh", "ch", "x")):
+        plural = last + "es"
+    elif last.endswith("y") and last[-2:-1] not in "aeiou":
+        plural = last[:-1] + "ies"
+    else:
+        plural = last + "s"
+    return word[: len(word) - len(last)] + plural
+
+
+def _type(name, evidence_class, en, tr=(), ar=()):
+    """One evidence type. English aliases get their plural automatically;
+    Turkish and Arabic aliases are listed as spoken."""
+    aliases = []
+    for alias in en:
+        aliases += [alias, _plural(alias)]
+    aliases += list(tr) + list(ar)
+    # Longest first, so "anal swab" wins over "swab".
+    aliases = sorted(set(aliases), key=len, reverse=True)
+    return {"name": name, "class": evidence_class, "aliases": aliases}
+
+
 EVIDENCE_TYPES = {
-    "anal_swab": {
-        "name": "Anal Swab",
-        "class": "Biological",
-        "aliases": ["anal swab", "anal swabs"],
-    },
-    "blood_tube": {
-        "name": "Blood Tube",
-        "class": "Biological",
-        "aliases": ["blood tube", "blood tubes"],
-    },
-    "buccal_swab": {
-        "name": "Buccal Swab",
-        "class": "Biological",
-        "aliases": ["buccal swab", "buccal swabs"],
-    },
-    "blood_sample": {
-        "name": "Blood Sample",
-        "class": "Biological",
-        "aliases": ["blood sample", "blood samples"],
-    },
+    # ---- Biological ----
+    "anal_swab": _type("Anal Swab", "Biological",
+                       ["anal swab", "rectal swab"],
+                       ["anal sürüntü", "rektal sürüntü"], ["مسحة شرجية"]),
+    "buccal_swab": _type("Buccal Swab", "Biological",
+                         ["buccal swab", "oral swab", "mouth swab", "cheek swab"],
+                         ["yanak içi sürüntü", "ağız sürüntüsü"],
+                         ["مسحة فموية", "مسحة الخد"]),
+    "vaginal_swab": _type("Vaginal Swab", "Biological",
+                          ["vaginal swab"], ["vajinal sürüntü"], ["مسحة مهبلية"]),
+    "penile_swab": _type("Penile Swab", "Biological",
+                         ["penile swab"], ["penil sürüntü"], ["مسحة قضيبية"]),
+    "skin_swab": _type("Skin Swab", "Biological",
+                       ["skin swab", "body swab"], ["deri sürüntüsü"],
+                       ["مسحة جلدية"]),
+    "nasal_swab": _type("Nasal Swab", "Biological",
+                        ["nasal swab", "nose swab"], ["burun sürüntüsü"],
+                        ["مسحة أنفية"]),
+    "swab": _type("Swab", "Biological",
+                  ["swab"], ["sürüntü", "svap"], ["مسحة"]),
+    "blood_tube": _type("Blood Tube", "Biological",
+                        ["blood tube"], ["kan tüpü"], ["أنبوب دم"]),
+    "blood_sample": _type("Blood Sample", "Biological",
+                          ["blood sample"], ["kan örneği", "kan numunesi"],
+                          ["عينة دم"]),
+    "blood_stain": _type("Blood Stain", "Biological",
+                         ["blood stain", "bloodstain", "blood spot"],
+                         ["kan lekesi"], ["بقعة دم"]),
+    "urine_sample": _type("Urine Sample", "Biological",
+                          ["urine sample"], ["idrar örneği"], ["عينة بول"]),
+    "hair_sample": _type("Hair Sample", "Biological",
+                         ["hair sample", "hair"], ["saç örneği", "saç"],
+                         ["عينة شعر", "شعر"]),
+    "fingernail": _type("Fingernail Clipping", "Biological",
+                        ["fingernail clipping", "nail clipping",
+                         "fingernail scraping"],
+                        ["tırnak kesiği", "tırnak kazıntısı"],
+                        ["قلامة أظافر"]),
+    "cigarette_butt": _type("Cigarette Butt", "Biological",
+                            ["cigarette butt"], ["sigara izmariti"],
+                            ["عقب سيجارة"]),
+    "sexual_assault_kit": _type("Sexual Assault Kit", "Biological",
+                                ["sexual assault kit", "rape kit"],
+                                ["cinsel saldırı kiti"],
+                                ["طقم الاعتداء الجنسي"]),
+
+    # ---- Chemical / drugs ----
+    "tablet": _type("Tablet", "Chemical",
+                    ["tablet", "pill"], ["tablet", "hap"], ["قرص", "حبة", "أقراص"]),
+    "capsule": _type("Capsule", "Chemical",
+                     ["capsule"], ["kapsül"], ["كبسولة", "كبسولات"]),
+    "powder": _type("Powder", "Chemical",
+                    ["powder", "white powder"], ["toz", "beyaz toz"],
+                    ["مسحوق"]),
+    "plant_material": _type("Plant Material", "Chemical",
+                            ["plant material", "dried plant"],
+                            ["bitkisel materyal", "kuru bitki"],
+                            ["مواد نباتية"]),
+    "blister_pack": _type("Blister Pack", "Chemical",
+                          ["blister pack"], ["blister ambalaj"], ["شريط أقراص"]),
+    "medicine_box": _type("Medicine Box", "Chemical",
+                          ["medicine box", "drug box"], ["ilaç kutusu"],
+                          ["علبة دواء"]),
+    "ampoule": _type("Ampoule", "Chemical",
+                     ["ampoule", "ampule"], ["ampul"], ["أمبولة"]),
+    "vial": _type("Vial", "Chemical",
+                  ["vial"], ["flakon"], ["قارورة"]),
+    "syringe": _type("Syringe", "Chemical",
+                     ["syringe"], ["enjektör", "şırınga"],
+                     ["حقنة"]),
+    "liquid_sample": _type("Liquid Sample", "Chemical",
+                           ["liquid sample"], ["sıvı numune"], ["عينة سائلة"]),
+
+    # ---- Digital ----
+    "mobile_phone": _type("Mobile Phone", "Digital",
+                          ["mobile phone", "cell phone", "smartphone", "phone"],
+                          ["cep telefonu", "telefon"], ["هاتف محمول", "هاتف", "جوال"]),
+    "laptop": _type("Laptop", "Digital",
+                    ["laptop", "notebook computer"],
+                    ["dizüstü bilgisayar", "laptop"], ["حاسوب محمول", "لابتوب"]),
+    "tablet_computer": _type("Tablet Computer", "Digital",
+                             ["tablet computer", "ipad"],
+                             ["tablet bilgisayar"], ["جهاز لوحي"]),
+    "desktop_computer": _type("Desktop Computer", "Digital",
+                              ["desktop computer", "computer case"],
+                              ["masaüstü bilgisayar", "kasa"],
+                              ["حاسوب مكتبي"]),
+    "hard_drive": _type("Hard Drive", "Digital",
+                        ["hard drive", "hard disk", "external hard drive"],
+                        ["sabit disk", "harici disk"], ["قرص صلب"]),
+    "usb_drive": _type("USB Flash Drive", "Digital",
+                       ["usb flash drive", "flash drive", "usb stick",
+                        "usb drive"],
+                       ["usb bellek", "flash bellek"], ["فلاشة", "ذاكرة فلاش"]),
+    "memory_card": _type("Memory Card", "Digital",
+                         ["memory card", "sd card"], ["hafıza kartı"],
+                         ["بطاقة ذاكرة"]),
+    "sim_card": _type("SIM Card", "Digital",
+                      ["sim card"], ["sim kart"], ["شريحة", "بطاقة سيم"]),
+    "smartwatch": _type("Smartwatch", "Digital",
+                        ["smartwatch", "smart watch"], ["akıllı saat"],
+                        ["ساعة ذكية"]),
+    "digital_camera": _type("Digital Camera", "Digital",
+                            ["digital camera", "camera"], ["fotoğraf makinesi", "kamera"],
+                            ["كاميرا"]),
+    "cctv_recorder": _type("CCTV Recorder", "Digital",
+                           ["cctv recorder", "dvr", "nvr"], ["kamera kayıt cihazı"],
+                           ["مسجل كاميرات"]),
+
+    # ---- Financial ----
+    "banknote": _type("Banknote", "Financial",
+                      ["banknote", "bank note", "money", "cash"],
+                      ["banknot", "para", "nakit"], ["نقود", "أوراق نقدية", "عملة ورقية"]),
+    "coin": _type("Coin", "Financial",
+                  ["coin"], ["madeni para"], ["عملة معدنية"]),
+    "credit_card": _type("Credit Card", "Financial",
+                         ["credit card", "debit card", "bank card",
+                          "payment card"],
+                         ["kredi kartı", "banka kartı"],
+                         ["بطاقة ائتمان", "بطاقة بنكية"]),
+    "wallet": _type("Wallet", "Financial",
+                    ["wallet", "purse"], ["cüzdan"], ["محفظة"]),
+    "check": _type("Bank Check", "Financial",
+                   ["bank check", "cheque"], ["çek"], ["شيك"]),
+
+    # ---- Identity documents ----
+    "id_card": _type("ID Card", "Identity Document",
+                     ["id card", "identity card", "national id"],
+                     ["kimlik kartı", "kimlik"], ["بطاقة هوية", "هوية"]),
+    "passport": _type("Passport", "Identity Document",
+                      ["passport"], ["pasaport"], ["جواز سفر", "جواز"]),
+    "driver_license": _type("Driver License", "Identity Document",
+                            ["driver license", "driving license",
+                             "driver's license"],
+                            ["ehliyet", "sürücü belgesi"], ["رخصة قيادة"]),
+
+    # ---- Documents ----
+    "business_card": _type("Business Card", "Document",
+                           ["business card", "visiting card"],
+                           ["kartvizit"], ["بطاقة عمل", "كرت شخصي"]),
+    "document": _type("Document", "Document",
+                      ["document", "paper", "sheet of paper"],
+                      ["belge", "evrak", "kağıt"], ["وثيقة", "مستند", "ورقة"]),
+    "handwritten_note": _type("Handwritten Note", "Document",
+                              ["handwritten note", "note", "letter"],
+                              ["el yazısı not", "mektup"],
+                              ["ملاحظة مكتوبة", "رسالة"]),
+    "notebook": _type("Notebook", "Document",
+                      ["notebook", "diary"], ["defter", "ajanda"], ["دفتر"]),
+    "receipt": _type("Receipt", "Document",
+                     ["receipt", "invoice"], ["fiş", "fatura"], ["إيصال", "فاتورة"]),
+    "envelope": _type("Envelope", "Document",
+                      ["envelope"], ["zarf"], ["ظرف"]),
+    "pen": _type("Pen", "Document",
+                 ["pen", "ballpoint pen"], ["kalem", "tükenmez kalem"], ["قلم"]),
+    "pencil": _type("Pencil", "Document",
+                    ["pencil"], ["kurşun kalem"], ["قلم رصاص"]),
+
+    # ---- Firearms ----
+    "handgun": _type("Handgun", "Firearms",
+                     ["handgun", "pistol", "gun", "revolver"],
+                     ["tabanca", "silah"], ["مسدس", "سلاح"]),
+    "rifle": _type("Rifle", "Firearms",
+                   ["rifle", "shotgun"], ["tüfek"], ["بندقية"]),
+    "cartridge_case": _type("Cartridge Case", "Firearms",
+                            ["cartridge case", "shell casing", "casing"],
+                            ["kovan"], ["ظرف فارغ", "فارغ طلقة"]),
+    "bullet": _type("Bullet", "Firearms",
+                    ["bullet", "projectile"], ["mermi", "çekirdek"],
+                    ["رصاصة", "مقذوف"]),
+    "magazine": _type("Magazine", "Firearms",
+                      ["magazine"], ["şarjör"], ["مخزن"]),
+
+    # ---- Physical ----
+    "knife": _type("Knife", "Physical",
+                   ["knife", "blade"], ["bıçak"], ["سكين"]),
+    "keys": _type("Keys", "Physical",
+                  ["key", "keys"], ["anahtar"], ["مفتاح", "مفاتيح"]),
+    "watch": _type("Watch", "Physical",
+                   ["watch", "wristwatch"], ["kol saati", "saat"], ["ساعة"]),
+    "jewelry": _type("Jewelry", "Physical",
+                     ["jewelry", "jewellery", "ring", "necklace", "bracelet"],
+                     ["mücevher", "yüzük", "kolye", "bilezik"],
+                     ["مجوهرات", "خاتم", "قلادة"]),
+    "eyeglasses": _type("Eyeglasses", "Physical",
+                        ["eyeglasses", "glasses", "sunglasses"],
+                        ["gözlük", "güneş gözlüğü"], ["نظارة"]),
+    "clothing": _type("Clothing", "Physical",
+                      ["clothing", "clothes", "shirt", "trousers", "jacket"],
+                      ["giysi", "kıyafet", "gömlek", "pantolon", "ceket"],
+                      ["ملابس", "قميص", "بنطال"]),
+    "shoe": _type("Shoe", "Physical",
+                  ["shoe"], ["ayakkabı"], ["حذاء"]),
+    "bag": _type("Bag", "Physical",
+                 ["handbag", "backpack", "bag"], ["çanta", "sırt çantası"],
+                 ["حقيبة"]),
+    "lighter": _type("Lighter", "Physical",
+                     ["lighter"], ["çakmak"], ["ولاعة"]),
 }
 
 NUMBER_WORDS = {
@@ -35,6 +242,14 @@ NUMBER_WORDS = {
     "four": 4, "five": 5, "six": 6,
     "seven": 7, "eight": 8, "nine": 9,
     "ten": 10,
+    # Turkish ("on" = ten is left out: it is also an English word)
+    "bir": 1, "iki": 2, "üç": 3, "dört": 4, "beş": 5,
+    "altı": 6, "yedi": 7, "sekiz": 8, "dokuz": 9,
+    # Arabic
+    "واحد": 1, "اثنان": 2, "اثنين": 2, "ثلاثة": 3, "ثلاث": 3,
+    "أربعة": 4, "أربع": 4, "خمسة": 5, "خمس": 5, "ستة": 6, "ست": 6,
+    "سبعة": 7, "سبع": 7, "ثمانية": 8, "ثماني": 8, "تسعة": 9, "تسع": 9,
+    "عشرة": 10, "عشر": 10,
 }
 
 NUMBER_PATTERN = (
@@ -89,21 +304,25 @@ def parse_items(text):
 
                 found.append({
                     "position": match.start(),
+                    "end": match.end(),
                     "type_id": key,
                     "quantity": count
                 })
 
-    found.sort(key=lambda x: x["position"])
+    # When aliases overlap ("anal swab" and "swab", "blood sample" and
+    # "blood"), keep the longest match and drop the shorter ones inside it.
+    found.sort(key=lambda x: (x["position"], -(x["end"] - x["position"])))
 
-    # Avoid duplicate matches of different aliases
-    # at the same location.
     output = []
-    positions = set()
+    taken_until = -1
 
     for item in found:
-        if item["position"] not in positions:
+        if item["position"] >= taken_until:
             output.append(item)
-            positions.add(item["position"])
+            taken_until = item["end"]
+
+    for item in output:
+        item.pop("end")
 
     return output
 
