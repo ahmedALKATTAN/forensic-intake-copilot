@@ -570,16 +570,36 @@
                     </button>
                 </div>
 
-                <div id="agentDraft" style="
-                margin-top:16px;
-                padding:14px;
-                background:#f1f5f9;
-                border-radius:8px;
-                white-space:pre-wrap;
-                font-size:13px;
-            ">
-                    No evidence draft yet.
+
+                <div style="margin-top: 16px;">
+                    <div style="
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+    ">
+                        <strong>CLIMS Evidence JSON</strong>
+
+                        <button type="button" class="btn btn-ghost" id="copyEvidenceJson">
+                            Copy JSON
+                        </button>
+                    </div>
+
+                    <pre id="agentDraft" style="
+            padding: 18px;
+            background: #0f172a;
+            color: #e2e8f0;
+            border-radius: 10px;
+            font-family: monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            max-height: 450px;
+            overflow-y: auto;
+        ">No evidence draft yet.</pre>
                 </div>
+
 
                 <p id="agentStatus" style="font-size:12px;color:#64748b;">
                     Ready
@@ -822,31 +842,48 @@
             }
 
             function displayDraft(data) {
-                const draft = data.draft || {};
-                const lines = [
-                    "Evidence Draft",
-                    "Class: " + (draft.evidence_class || "Pending"),
-                    "Type: " + (draft.evidence_type || "Pending"),
-                    "Total quantity: " + (draft.quantity || "Pending"),
-                    "Record mode: " + (draft.record_mode || "Pending"),
-                    "",
-                    "Evidence Records:"
-                ];
 
-                for (const item of draft.records || []) {
-                    lines.push(
-                        "Evidence " + item.item +
-                        " | Number: " + (item.evidence_number || "Pending") +
-                        " | Quantity: " + item.quantity +
-                        " | Confirmed: " + (item.confirmed ? "Yes" : "No")
+                function displayDraft(data) {
+                    const draft = data.draft || {};
+                    const records = draft.records || [];
+
+                    const evidenceJSON = {
+                        action: data.intent || "create_evidence",
+                        status: data.status || "pending",
+
+                        total_evidence: records.length,
+
+                        evidences: records.map((record) => ({
+                            evidence_number: record.evidence_number ?? null,
+
+                            evidence_class:
+                                record.evidence_class ??
+                                draft.evidence_class ??
+                                null,
+
+                            evidence_type:
+                                record.evidence_type ??
+                                draft.evidence_type ??
+                                null,
+
+                            quantity: record.quantity ?? 1,
+
+                            description: record.description ?? null,
+
+                            confirmed: record.confirmed === true &&
+                                record.number_confirmed === true
+                        })),
+
+                        saved_to_clims: data.saved_to_clims === true
+                    };
+
+                    draftBox.textContent = JSON.stringify(
+                        evidenceJSON,
+                        null,
+                        2
                     );
                 }
 
-                lines.push("");
-                lines.push("Status: " + data.status);
-                lines.push("Saved to CLIMS: No");
-
-                draftBox.textContent = lines.join("\n");
             }
 
             async function sendToAgent(message) {
@@ -939,6 +976,28 @@
                 });
 
             document.getElementById("agentReset").click();
+
+            document.getElementById("copyEvidenceJson")
+                .addEventListener("click", async () => {
+                    const jsonText = draftBox.textContent;
+
+                    try {
+                        await navigator.clipboard.writeText(jsonText);
+
+                        const button =
+                            document.getElementById("copyEvidenceJson");
+
+                        button.textContent = "Copied!";
+
+                        setTimeout(() => {
+                            button.textContent = "Copy JSON";
+                        }, 1500);
+
+                    } catch (error) {
+                        console.error("Copy failed:", error);
+                    }
+                });
+
         })();
     </script>
 

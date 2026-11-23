@@ -457,6 +457,17 @@ def handle(session, message):
                 "for example BIO-125."
             )
 
+        if candidate.strip().lower() in {
+            "yes", "no", "confirm", "correct",
+            "cancel", "approved"
+        }:
+            return response(
+                session,
+                "That is a confirmation word, not an evidence "
+                "number. Please enter the actual evidence number."
+            )
+
+
         value = candidate.upper()
 
         if any(
