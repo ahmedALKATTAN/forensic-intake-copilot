@@ -1,7 +1,9 @@
 services:
   ai-agent:
     build: .
-    image: ai-agent-speech-vision:latest
+    # Published on Docker Hub. To publish a new version:
+    #   docker compose build && docker compose push
+    image: ahmedalkattan/ai-agent-speech-vision:latest
     container_name: ai-agent
     ports:
       # host:container. Change the host side with APP_PORT, e.g.
