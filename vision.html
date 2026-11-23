@@ -70,7 +70,8 @@
             margin-bottom: 8px;
         }
 
-        select, input {
+        select,
+        input {
             padding: 10px;
             border: 1px solid #d1d5db;
             border-radius: 8px;
@@ -240,7 +241,10 @@
                 document.getElementById("captureResult").textContent =
                     JSON.stringify(record, null, 2);
 
-                const sent = record.forwarded;
+
+                status.textContent =
+                    "Evidence JSON draft generated. Expert review required.";
+
                 status.textContent = !sent.enabled
                     ? "Captured (no backend AI configured)"
                     : sent.ok

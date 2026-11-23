@@ -18,6 +18,8 @@ from app.divisions import DIVISIONS, DEFAULT_DIVISION
 import uuid
 import httpx
 
+from app.evidence_mapper import build_evidence_preview
+
 from pydantic import BaseModel, Field
 from app.conversation_manager import chat
 
@@ -207,7 +209,7 @@ async def analyze_vision(
     return await _run_analysis(image, division)
 
 
-@app.post("/api/vision/capture")
+@app.post("/api/vision/evidence-preview")
 async def capture_evidence(
     file: UploadFile = File(...),
     division: str = Form(DEFAULT_DIVISION),
@@ -273,3 +275,19 @@ def agent_chat(request: AgentChatRequest):
             status_code=400,
             detail=str(error)
         )
+
+    
+@app.post("/api/vision/evidence-preview")
+async def preview_evidence(
+    file: UploadFile = File(...),
+    division: str = Form("evidence_intake")
+):
+    image = await _read_image(file)
+
+    result = await _run_analysis(
+        image,
+        division
+    )
+
+    return build_evidence_preview(result)
+

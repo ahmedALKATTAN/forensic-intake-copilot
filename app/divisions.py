@@ -162,6 +162,23 @@ DIVISIONS = {
             "sealed package": "sealed evidence package",
         },
     },
+
+    "evidence_intake": {
+        "name": "General Evidence Intake",
+        "classes": {
+            "mobile phone": "mobile smartphone",
+            "eyeglasses": "pair of eyeglasses spectacles",
+            "sunglasses": "pair of sunglasses",
+            "tablet": "single pharmaceutical pill tablet",
+            "capsule": "pharmaceutical medicine capsule",
+            "ampoule": "small sealed glass medicine ampoule",
+            "vial": "small medicine glass vial",
+            "blister pack": "blister pack containing tablets",
+            "plastic bag": "transparent plastic evidence bag",
+            "sealed package": "sealed evidence package",
+        },
+    },
+
 }
 
 DEFAULT_DIVISION = "drug_chemistry"
