@@ -10,10 +10,44 @@
     <h2>CLIMS Toxicology Speech AI</h2>
 
     <select id="language">
+        <option value="">Auto Detect</option>
         <option value="en">English</option>
         <option value="tr">Turkish</option>
         <option value="ar">Arabic</option>
     </select>
+
+
+    <label for="division">Division:</label>
+
+    <select id="division">
+        <option value="drug_chemistry">Drug Chemistry</option>
+        <option value="toxicology">Toxicology</option>
+        <option value="dna">DNA / Biology</option>
+        <option value="forensic_medicine">Forensic Medicine</option>
+        <option value="ballistics">Ballistics</option>
+        <option value="documents">Documents</option>
+        <option value="digital_forensics">Digital Forensics</option>
+        <option value="fire_debris">Fire / Arson</option>
+    </select>
+
+    <label for="field_context">CLIMS Field:</label>
+
+    <select id="field_context">
+        <option value="general">General Dictation</option>
+        <option value="case_kind">Case Kind</option>
+        <option value="case_date">Case Date</option>
+        <option value="package_type">Package Type</option>
+        <option value="evidence_class">Evidence Class</option>
+        <option value="evidence_type">Evidence Type</option>
+    </select>
+
+    <label for="evidence_class">Evidence Class:</label>
+
+    <select id="evidence_class">
+        <option value="">Not Selected</option>
+        <option value="biological">Biological (Example)</option>
+    </select>
+
 
     <button id="start">Start Recording</button>
     <button id="stop" disabled>Stop & Transcribe</button>
@@ -74,6 +108,25 @@
                         "language",
                         document.getElementById("language").value
                     );
+
+
+                    data.append(
+                        "division",
+                        document.getElementById("division").value
+                    );
+
+                    data.append(
+                        "field_context",
+                        document.getElementById("field_context").value
+                    );
+
+                    const evidenceClass =
+                        document.getElementById("evidence_class").value;
+
+                    if (evidenceClass) {
+                        data.append("evidence_class", evidenceClass);
+                    }
+
 
                     status.textContent = "Transcribing...";
 

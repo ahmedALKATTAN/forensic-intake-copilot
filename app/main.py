@@ -76,18 +76,21 @@ def home():
 def health():
     return {"message": "CLIMS Speech AI is running"}
 
+
 @app.post("/api/speech/transcribe")
 async def transcribe(
     file: UploadFile = File(...),
-    language: Optional[str] = Form(None)
+    language: Optional[str] = Form(None),
+    division: str = Form("drug_chemistry"),
+    field_context: str = Form("general"),
+    evidence_class: Optional[str] = Form(None)
 ):
-    if language not in (None, "en", "tr", "ar"):
-        raise HTTPException(
-            status_code=400,
-            detail="Use en, tr, or ar"
-        )
+    if language == "":
+        language = None
 
-    extension = Path(file.filename or "").suffix.lower()
+    extension = Path(
+        file.filename or ""
+    ).suffix.lower()
 
     if extension not in ALLOWED_EXTENSIONS:
         raise HTTPException(
@@ -111,24 +114,36 @@ async def transcribe(
                 if size > MAX_SIZE:
                     raise HTTPException(
                         status_code=413,
-                        detail="File too large"
+                        detail="Audio file too large"
                     )
 
                 temp.write(chunk)
 
-        result = await run_in_threadpool(
-            transcribe_audio,
-            audio_path,
-            language
-        )
+        try:
+            result = await run_in_threadpool(
+                transcribe_audio,
+                audio_path,
+                language,
+                division,
+                field_context,
+                evidence_class
+            )
 
-        return result
+            return result
+
+        except ValueError as error:
+            raise HTTPException(
+                status_code=400,
+                detail=str(error)
+            )
 
     finally:
         await file.close()
 
         if audio_path and os.path.exists(audio_path):
             os.remove(audio_path)
+
+
 
 @app.get("/vision", include_in_schema=False)
 def vision_page():
