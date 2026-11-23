@@ -9,3 +9,5 @@ httpx
 ultralytics
 # CLIP text encoder used by YOLO-World to understand object names
 clip @ git+https://github.com/ultralytics/CLIP.git
+# Text reading (OCR) on detected objects: English, Turkish, Arabic
+easyocr

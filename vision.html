@@ -226,6 +226,24 @@
         let timer = null;
         let busy = false;
 
+        // Reading text (OCR) is slow, so the live view only asks for it
+        // every few seconds and remembers the last text per object type.
+        const TEXT_READ_INTERVAL = 4000;
+        let lastTextReadAt = 0;
+        let textCache = {};
+
+        function textFor(object) {
+            if (!object.is_evidence) return null;
+            return object.text_found || textCache[object.label] || null;
+        }
+
+        function shortText(text) {
+            if (!text) return "";
+            const f = text.fields;
+            return [f.product_name, f.strength].filter(Boolean).join(" ")
+                || text.lines[0] || "";
+        }
+
         const video = document.getElementById("video");
         const overlay = document.getElementById("overlay");
         const snapshot = document.createElement("canvas");
@@ -251,15 +269,17 @@
         loadDivisions();
 
         divisionSelect.onchange = () => {
+            textCache = {};
             overlay.getContext("2d").clearRect(
                 0, 0, overlay.width, overlay.height
             );
         };
 
-        async function grabFrame() {
-            // Scale frames to reduce processing time.
+        async function grabFrame(maxSide = 960, quality = 0.85) {
+            // Scale frames to reduce processing time. Text reading uses
+            // larger, sharper frames so small print stays readable.
             const scale = Math.min(
-                1, 960 / Math.max(video.videoWidth, video.videoHeight)
+                1, maxSide / Math.max(video.videoWidth, video.videoHeight)
             );
 
             snapshot.width = Math.round(video.videoWidth * scale);
@@ -270,7 +290,7 @@
             );
 
             const blob = await new Promise(resolve => {
-                snapshot.toBlob(resolve, "image/jpeg", 0.85);
+                snapshot.toBlob(resolve, "image/jpeg", quality);
             });
 
             if (!blob) {
@@ -291,10 +311,10 @@
             }
 
             const status = document.getElementById("status");
-            status.textContent = "Capturing evidence...";
+            status.textContent = "Capturing evidence and reading text...";
 
             try {
-                const data = await grabFrame();
+                const data = await grabFrame(1920, 0.92);
                 const caseId = document.getElementById("caseId").value.trim();
                 if (caseId) data.append("case_id", caseId);
 
@@ -313,14 +333,14 @@
                     JSON.stringify(record, null, 2);
 
 
-                status.textContent =
-                    "Evidence JSON draft generated. Expert review required.";
+                const sent = record.forwarded || {};
 
-                status.textContent = !sent.enabled
+                status.textContent = (!sent.enabled
                     ? "Captured (no backend AI configured)"
                     : sent.ok
                         ? "Captured and sent to backend AI"
-                        : "Captured, but sending to backend AI failed";
+                        : "Captured, but sending to backend AI failed")
+                    + ". Expert review required.";
             } catch (error) {
                 status.textContent = "Error: " + error.message;
             }
@@ -354,8 +374,20 @@
 
             busy = true;
 
+            const readText =
+                Date.now() - lastTextReadAt > TEXT_READ_INTERVAL;
+
             try {
-                const data = await grabFrame();
+                const data = readText
+                    ? await grabFrame(1920, 0.92)
+                    : await grabFrame();
+
+                if (readText) {
+                    lastTextReadAt = Date.now();
+                    data.append("read_text", "true");
+                    document.getElementById("status").textContent =
+                        "Reading text on objects...";
+                }
 
                 const response = await fetch(
                     "/api/vision/analyze",
@@ -371,6 +403,14 @@
                     throw new Error(
                         result.detail || "AI detection failed"
                     );
+                }
+
+                if (result.text_read) {
+                    for (const object of result.detections) {
+                        if (object.text_found) {
+                            textCache[object.label] = object.text_found;
+                        }
+                    }
                 }
 
                 drawDetections(result);
@@ -409,8 +449,10 @@
                 const w = (c - a) * scaleX;
                 const h = (d - b) * scaleY;
 
+                const read = shortText(textFor(object));
                 const label = object.label +
-                    " " + Math.round(object.confidence * 100) + "%";
+                    " " + Math.round(object.confidence * 100) + "%" +
+                    (read ? " · " + read.slice(0, 40) : "");
 
                 // Evidence in green, context objects (hands etc.) in grey.
                 ctx.strokeStyle = object.is_evidence ? "#00ff66" : "#9ca3af";
@@ -450,7 +492,10 @@
                 item.textContent =
                     object.label + " — " +
                     Math.round(object.confidence * 100) + "%" +
-                    (object.is_evidence ? "" : " (context)");
+                    (object.is_evidence ? "" : " (context)") +
+                    (shortText(textFor(object))
+                        ? " — text: " + shortText(textFor(object))
+                        : "");
 
                 list.appendChild(item);
             }
@@ -479,6 +524,7 @@
                         confidence_percent: Math.round(object.confidence * 100) + "%",
                         detector_label: object.detector_label,
                         verified_by_clip: object.verified_by_clip,
+                        text_found: textFor(object),
                         bounding_box: {
                             x1, y1, x2, y2,
                             width: x2 - x1,
@@ -526,6 +572,8 @@
             document.getElementById("count").textContent = "0";
             document.getElementById("objectList").replaceChildren();
             document.getElementById("objectJson").textContent = '{ "objects": [] }';
+            textCache = {};
+            lastTextReadAt = 0;
             document.getElementById("status").textContent =
                 "Camera stopped";
         }

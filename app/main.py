@@ -14,6 +14,7 @@ import webbrowser
 from contextlib import asynccontextmanager
 from typing import Optional
 from app.vision_service import analyze_frame, warm_up
+from app import ocr_service
 from app.divisions import DIVISIONS, DEFAULT_DIVISION
 import uuid
 import httpx
@@ -63,6 +64,8 @@ async def lifespan(app: FastAPI):
     # Prepare every division's model before accepting requests, so the
     # first frame after switching division is not slow.
     await run_in_threadpool(warm_up)
+    # Load the text-reading (OCR) models; the first run downloads them.
+    await run_in_threadpool(ocr_service.warm_up)
     open_app_in_browser()
     yield
 
@@ -174,7 +177,9 @@ async def _read_image(file: UploadFile) -> bytes:
     return image
 
 
-async def _run_analysis(image: bytes, division: str) -> dict:
+async def _run_analysis(
+    image: bytes, division: str, read_text: bool = False
+) -> dict:
     if division not in DIVISIONS:
         raise HTTPException(
             status_code=400,
@@ -182,7 +187,9 @@ async def _run_analysis(image: bytes, division: str) -> dict:
         )
 
     try:
-        return await run_in_threadpool(analyze_frame, image, division)
+        return await run_in_threadpool(
+            analyze_frame, image, division, read_text
+        )
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error))
 
@@ -202,14 +209,19 @@ def get_divisions():
 @app.post("/api/vision/analyze")
 async def analyze_vision(
     file: UploadFile = File(...),
-    division: str = Form(DEFAULT_DIVISION)
+    division: str = Form(DEFAULT_DIVISION),
+    read_text: bool = Form(False)
 ):
-    """Live preview: analyze one camera frame (called every ~1s)."""
+    """Live preview: analyze one camera frame (called every ~1s).
+
+    Set read_text=true to also read printed text on evidence objects
+    (slower, so the page only asks for it every few seconds).
+    """
     image = await _read_image(file)
-    return await _run_analysis(image, division)
+    return await _run_analysis(image, division, read_text)
 
 
-@app.post("/api/vision/evidence-preview")
+@app.post("/api/vision/capture")
 async def capture_evidence(
     file: UploadFile = File(...),
     division: str = Form(DEFAULT_DIVISION),
@@ -221,7 +233,7 @@ async def capture_evidence(
     If DOWNSTREAM_AI_URL is set, the record is POSTed there as JSON.
     """
     image = await _read_image(file)
-    result = await _run_analysis(image, division)
+    result = await _run_analysis(image, division, read_text=True)
 
     record = {
         "source": "clims-vision",
@@ -286,7 +298,8 @@ async def preview_evidence(
 
     result = await _run_analysis(
         image,
-        division
+        division,
+        read_text=True
     )
 
     return build_evidence_preview(result)

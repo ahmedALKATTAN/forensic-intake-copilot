@@ -17,6 +17,9 @@ EVIDENCE_MAPPING = {
     "ampoule": ("Chemical Evidence", "Ampoule"),
     "vial": ("Chemical Evidence", "Vial"),
     "blister pack": ("Chemical Evidence", "Blister Pack"),
+    "medicine box": ("Chemical Evidence", "Medicine Box"),
+    "pill bottle": ("Chemical Evidence", "Pill Bottle"),
+    "medicine bottle": ("Chemical Evidence", "Medicine Bottle"),
     "plastic bag": ("Packaging", "Plastic Bag"),
     "sealed package": ("Packaging", "Sealed Package"),
 }
@@ -30,6 +33,9 @@ DESCRIPTION_TEMPLATES = {
     "Ampoule": "Possible ampoule. Contents unverified.",
     "Vial": "Possible vial. Contents unverified.",
     "Blister Pack": "Possible blister pack observed.",
+    "Medicine Box": "Possible medicine box observed. Contents unverified.",
+    "Pill Bottle": "Possible pill bottle observed. Contents unverified.",
+    "Medicine Bottle": "Possible medicine bottle observed. Contents unverified.",
     "Plastic Bag": "Possible plastic bag observed.",
     "Sealed Package": "Possible evidence package observed.",
 }
@@ -62,6 +68,7 @@ def build_evidence_preview(vision_result):
                 ),
                 "confidence_scores": [],
                 "bounding_boxes": [],
+                "text_found": [],
                 "requires_expert_review": True,
             }
 
@@ -71,6 +78,8 @@ def build_evidence_preview(vision_result):
             float(detection["confidence"])
         )
         item["bounding_boxes"].append(detection["box"])
+        if detection.get("text_found"):
+            item["text_found"].append(detection["text_found"])
 
     evidences = []
 

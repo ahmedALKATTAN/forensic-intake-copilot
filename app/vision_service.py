@@ -15,6 +15,7 @@ from ultralytics import YOLOWorld
 from app.divisions import (
     COMMON_OBJECTS, DEFAULT_DIVISION, DIVISIONS, division_classes
 )
+from app.ocr_service import read_object_text
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 WEIGHTS_DIR = BASE_DIR / "weights"
@@ -35,6 +36,10 @@ NEVER_RELABEL = {"person"}
 
 # Ignore boxes covering almost the whole frame (usually background).
 MAX_BOX_AREA = 0.85
+
+# Text reading (OCR) is slow, so only read the most confident
+# evidence objects in each frame.
+OCR_MAX_OBJECTS = int(os.getenv("OCR_MAX_OBJECTS", "3"))
 
 DISCLAIMER = (
     "Visual candidates only. Appearance cannot establish chemical, "
@@ -169,7 +174,50 @@ def build_sentence(division_name, evidence, context):
     return sentence + " " + DISCLAIMER
 
 
-def analyze_frame(image_bytes: bytes, division: str = DEFAULT_DIVISION):
+def _read_texts(frame, detections, evidence):
+    """Run OCR on the top evidence objects and attach what was read."""
+    targets = [d for d in detections if d["is_evidence"]][:OCR_MAX_OBJECTS]
+
+    for detection in detections:
+        if detection["is_evidence"]:
+            detection["text_found"] = None
+
+    for detection in targets:
+        detection["text_found"] = read_object_text(frame, detection["box"])
+
+    # Give each evidence summary the text of its best-read detection.
+    for item in evidence:
+        item["text_found"] = next(
+            (
+                d["text_found"] for d in detections
+                if d["label"] == item["label"] and d.get("text_found")
+            ),
+            None,
+        )
+
+
+def _text_sentence(evidence):
+    parts = []
+    for item in evidence:
+        text = item.get("text_found")
+        if not text:
+            continue
+        fields = {k: v for k, v in text["fields"].items() if v}
+        summary = ", ".join(
+            f"{k.replace('_', ' ')}: {v}" for k, v in fields.items()
+        ) or text["raw_text"].replace("\n", " ")[:120]
+        parts.append(f"{item['label']} ({summary})")
+
+    if not parts:
+        return ""
+    return " Text read on items: " + "; ".join(parts) + "."
+
+
+def analyze_frame(
+    image_bytes: bytes,
+    division: str = DEFAULT_DIVISION,
+    read_text: bool = False,
+):
     if division not in DIVISIONS:
         raise ValueError(f"Unsupported division: {division}")
 
@@ -251,6 +299,14 @@ def analyze_frame(image_bytes: bytes, division: str = DEFAULT_DIVISION):
     division_name = DIVISIONS[division]["name"]
     evidence, context = _summarize(detections, classes)
 
+    sentence = build_sentence(division_name, evidence, context)
+    if read_text:
+        _read_texts(frame, detections, evidence)
+        # Keep the disclaimer as the last sentence.
+        sentence = sentence.replace(
+            " " + DISCLAIMER, _text_sentence(evidence) + " " + DISCLAIMER
+        )
+
     return {
         "division": division,
         "division_name": division_name,
@@ -261,6 +317,7 @@ def analyze_frame(image_bytes: bytes, division: str = DEFAULT_DIVISION):
         "detections": detections,
         "evidence": evidence,
         "context_objects": context,
-        "sentence": build_sentence(division_name, evidence, context),
+        "sentence": sentence,
+        "text_read": read_text,
         "requires_expert_review": True,
     }
