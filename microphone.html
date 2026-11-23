@@ -29,7 +29,9 @@
             --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
         }
 
-        * { box-sizing: border-box; }
+        * {
+            box-sizing: border-box;
+        }
 
         body {
             margin: 0;
@@ -127,7 +129,9 @@
             color: var(--text-muted);
         }
 
-        .card-body { padding: 20px; }
+        .card-body {
+            padding: 20px;
+        }
 
         /* ---------- Form ---------- */
         .form-grid {
@@ -136,7 +140,11 @@
             gap: 16px 20px;
         }
 
-        .field { display: flex; flex-direction: column; gap: 6px; }
+        .field {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
 
         .field label {
             font-size: 13px;
@@ -162,7 +170,9 @@
             transition: border-color .15s, box-shadow .15s;
         }
 
-        .field select:hover { border-color: #94a3b8; }
+        .field select:hover {
+            border-color: #94a3b8;
+        }
 
         .field select:focus {
             outline: none;
@@ -184,7 +194,11 @@
             flex-wrap: wrap;
         }
 
-        .controls { display: flex; gap: 10px; flex-wrap: wrap; }
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
 
         .btn {
             display: inline-flex;
@@ -205,13 +219,28 @@
             box-shadow: 0 0 0 3px rgba(30, 64, 175, .25);
         }
 
-        .btn:disabled { opacity: .45; cursor: not-allowed; }
+        .btn:disabled {
+            opacity: .45;
+            cursor: not-allowed;
+        }
 
-        .btn-primary { background: var(--primary); color: #fff; }
-        .btn-primary:hover:not(:disabled) { background: var(--primary-hover); }
+        .btn-primary {
+            background: var(--primary);
+            color: #fff;
+        }
 
-        .btn-danger { background: var(--danger); color: #fff; }
-        .btn-danger:hover:not(:disabled) { background: var(--danger-hover); }
+        .btn-primary:hover:not(:disabled) {
+            background: var(--primary-hover);
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: #fff;
+        }
+
+        .btn-danger:hover:not(:disabled) {
+            background: var(--danger-hover);
+        }
 
         .btn-ghost {
             background: var(--surface);
@@ -220,7 +249,11 @@
             padding: 6px 12px;
             font-size: 13px;
         }
-        .btn-ghost:hover:not(:disabled) { background: var(--surface-alt); border-color: #cbd5e1; }
+
+        .btn-ghost:hover:not(:disabled) {
+            background: var(--surface-alt);
+            border-color: #cbd5e1;
+        }
 
         .meter {
             margin-left: auto;
@@ -261,20 +294,55 @@
             background: currentColor;
         }
 
-        .status.recording { background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }
-        .status.recording::before { animation: pulse 1.2s ease-in-out infinite; }
-        .status.processing { background: var(--warning-soft); color: var(--warning); border-color: #fde68a; }
-        .status.processing::before { animation: pulse .8s ease-in-out infinite; }
-        .status.success { background: var(--success-soft); color: var(--success); border-color: #bbf7d0; }
-        .status.error { background: var(--danger-soft); color: var(--danger); border-color: #fecaca; }
+        .status.recording {
+            background: var(--danger-soft);
+            color: var(--danger);
+            border-color: #fecaca;
+        }
+
+        .status.recording::before {
+            animation: pulse 1.2s ease-in-out infinite;
+        }
+
+        .status.processing {
+            background: var(--warning-soft);
+            color: var(--warning);
+            border-color: #fde68a;
+        }
+
+        .status.processing::before {
+            animation: pulse .8s ease-in-out infinite;
+        }
+
+        .status.success {
+            background: var(--success-soft);
+            color: var(--success);
+            border-color: #bbf7d0;
+        }
+
+        .status.error {
+            background: var(--danger-soft);
+            color: var(--danger);
+            border-color: #fecaca;
+        }
 
         @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: .25; }
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: .25;
+            }
         }
 
         /* ---------- Transcript ---------- */
-        .transcript-actions { display: flex; gap: 8px; }
+        .transcript-actions {
+            display: flex;
+            gap: 8px;
+        }
 
         #result {
             margin: 0;
@@ -304,14 +372,31 @@
         }
 
         @media (max-width: 640px) {
-            .form-grid { grid-template-columns: 1fr; }
-            .badge { display: none; }
-            .meter { margin-left: 0; width: 100%; justify-content: space-between; }
-            .controls, .controls .btn { width: 100%; justify-content: center; }
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .badge {
+                display: none;
+            }
+
+            .meter {
+                margin-left: 0;
+                width: 100%;
+                justify-content: space-between;
+            }
+
+            .controls,
+            .controls .btn {
+                width: 100%;
+                justify-content: center;
+            }
         }
 
         @media (prefers-reduced-motion: reduce) {
-            .status::before { animation: none !important; }
+            .status::before {
+                animation: none !important;
+            }
         }
     </style>
 </head>
@@ -430,6 +515,75 @@
             </div>
             <div class="card-body">
                 <pre id="result"></pre>
+            </div>
+        </section>
+
+        <!-- CLIMS Conversational AI -->
+        <section class="card" aria-labelledby="agent-title">
+            <div class="card-header">
+                <h2 id="agent-title">CLIMS AI Conversation</h2>
+                <button type="button" id="agentReset" class="btn btn-ghost">
+                    New Conversation
+                </button>
+            </div>
+
+            <div class="card-body">
+                <div id="agentMessages" aria-live="polite" style="
+                min-height:180px;
+                max-height:400px;
+                overflow-y:auto;
+                padding:12px;
+                border:1px solid #e2e8f0;
+                border-radius:8px;
+                background:#f8fafc;
+                margin-bottom:14px;
+            "></div>
+
+                <p style="font-size:13px;color:#64748b;">
+                    Record using the microphone above.
+                    Review the transcription, then send it to the agent.
+                    You can also type an answer.
+                </p>
+
+                <form id="agentForm" style="display:flex;gap:8px;flex-wrap:wrap;">
+                    <input id="agentInput" type="text" placeholder="Create evidence with two blood tubes..."
+                        maxlength="1000" required style="
+                    flex:1;
+                    min-width:180px;
+                    padding:10px;
+                    border:1px solid #cbd5e1;
+                    border-radius:8px;
+                ">
+
+                    <button class="btn btn-primary" type="submit" id="agentSend">
+                        Send
+                    </button>
+                </form>
+
+                <div style="margin-top:12px;display:flex;gap:8px;">
+                    <button class="btn btn-ghost" type="button" id="agentYes">
+                        Yes
+                    </button>
+
+                    <button class="btn btn-ghost" type="button" id="agentNo">
+                        No
+                    </button>
+                </div>
+
+                <div id="agentDraft" style="
+                margin-top:16px;
+                padding:14px;
+                background:#f1f5f9;
+                border-radius:8px;
+                white-space:pre-wrap;
+                font-size:13px;
+            ">
+                    No evidence draft yet.
+                </div>
+
+                <p id="agentStatus" style="font-size:12px;color:#64748b;">
+                    Ready
+                </p>
             </div>
         </section>
 
@@ -565,6 +719,10 @@
                         }
 
                         result.textContent = output.transcript;
+
+                        document.getElementById("agentInput").value =
+                            output.transcript || "";
+
                         setStatus("Completed", "success");
                     } catch (error) {
                         setStatus("Error: " + error.message, "error");
@@ -613,6 +771,177 @@
             updateTranscriptActions();
         };
     </script>
+
+    <script>
+        (() => {
+            let sessionId = null;
+            let busy = false;
+
+            const messages =
+                document.getElementById("agentMessages");
+
+            const input =
+                document.getElementById("agentInput");
+
+            const draftBox =
+                document.getElementById("agentDraft");
+
+            const agentStatus =
+                document.getElementById("agentStatus");
+
+            const sendBtn =
+                document.getElementById("agentSend");
+
+            const yesBtn =
+                document.getElementById("agentYes");
+
+            const noBtn =
+                document.getElementById("agentNo");
+
+            function addMessage(role, text) {
+                const bubble = document.createElement("div");
+
+                bubble.textContent = text;
+                bubble.style.whiteSpace = "pre-wrap";
+                bubble.style.padding = "11px 14px";
+                bubble.style.borderRadius = "10px";
+                bubble.style.marginBottom = "10px";
+                bubble.style.maxWidth = "85%";
+                bubble.style.overflowWrap = "anywhere";
+
+                if (role === "user") {
+                    bubble.style.background = "#dbeafe";
+                    bubble.style.marginLeft = "auto";
+                } else {
+                    bubble.style.background = "#e2e8f0";
+                    bubble.style.marginRight = "auto";
+                }
+
+                messages.appendChild(bubble);
+                messages.scrollTop = messages.scrollHeight;
+            }
+
+            function displayDraft(data) {
+                const draft = data.draft || {};
+                const lines = [
+                    "Evidence Draft",
+                    "Class: " + (draft.evidence_class || "Pending"),
+                    "Type: " + (draft.evidence_type || "Pending"),
+                    "Total quantity: " + (draft.quantity || "Pending"),
+                    "Record mode: " + (draft.record_mode || "Pending"),
+                    "",
+                    "Evidence Records:"
+                ];
+
+                for (const item of draft.records || []) {
+                    lines.push(
+                        "Evidence " + item.item +
+                        " | Number: " + (item.evidence_number || "Pending") +
+                        " | Quantity: " + item.quantity +
+                        " | Confirmed: " + (item.confirmed ? "Yes" : "No")
+                    );
+                }
+
+                lines.push("");
+                lines.push("Status: " + data.status);
+                lines.push("Saved to CLIMS: No");
+
+                draftBox.textContent = lines.join("\n");
+            }
+
+            async function sendToAgent(message) {
+                if (busy || !message.trim()) return;
+
+                busy = true;
+                sendBtn.disabled = true;
+                yesBtn.disabled = true;
+                noBtn.disabled = true;
+
+                addMessage("user", message);
+                input.value = "";
+                agentStatus.textContent = "Processing...";
+
+                try {
+                    const response = await fetch("/api/agent/chat", {
+                        method: "POST",
+                        headers: {
+                            "Content-Type": "application/json"
+                        },
+                        body: JSON.stringify({
+                            session_id: sessionId,
+                            message: message
+                        })
+                    });
+
+                    const data = await response.json();
+
+                    if (!response.ok) {
+                        throw new Error(
+                            typeof data.detail === "string"
+                                ? data.detail
+                                : "Agent request failed"
+                        );
+                    }
+
+                    sessionId = data.session_id;
+
+                    addMessage("assistant", data.reply);
+                    displayDraft(data);
+
+                    agentStatus.textContent =
+                        "Conversation state: " + data.state;
+
+                } catch (error) {
+                    addMessage(
+                        "assistant",
+                        "Error: " + error.message
+                    );
+
+                    agentStatus.textContent = "Request failed";
+                } finally {
+                    busy = false;
+                    sendBtn.disabled = false;
+                    yesBtn.disabled = false;
+                    noBtn.disabled = false;
+                    input.focus();
+                }
+            }
+
+            document.getElementById("agentForm")
+                .addEventListener("submit", event => {
+                    event.preventDefault();
+                    sendToAgent(input.value);
+                });
+
+            yesBtn.addEventListener("click", () => {
+                sendToAgent("Yes");
+            });
+
+            noBtn.addEventListener("click", () => {
+                sendToAgent("No");
+            });
+
+            document.getElementById("agentReset")
+                .addEventListener("click", () => {
+                    if (busy) return;
+
+                    sessionId = null;
+                    input.value = "";
+                    messages.replaceChildren();
+                    draftBox.textContent = "No evidence draft yet.";
+                    agentStatus.textContent = "New conversation";
+
+                    addMessage(
+                        "assistant",
+                        "Hello. I am your CLIMS Evidence Assistant. " +
+                        "Tell me what evidence you would like to create."
+                    );
+                });
+
+            document.getElementById("agentReset").click();
+        })();
+    </script>
+
 </body>
 
 </html>

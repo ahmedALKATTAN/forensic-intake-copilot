@@ -18,6 +18,10 @@ from app.divisions import DIVISIONS, DEFAULT_DIVISION
 import uuid
 import httpx
 
+from pydantic import BaseModel, Field
+from app.conversation_manager import chat
+
+
 from app.speech_service import transcribe_audio
 MAX_SIZE = 20 * 1024 * 1024
 ALLOWED_EXTENSIONS = {
@@ -247,3 +251,25 @@ async def capture_evidence(
             forwarded["error"] = str(error)
 
     return {**record, "forwarded": forwarded}
+
+# -----------------------------------------
+# Conversational Evidence Agent
+# -----------------------------------------
+
+class AgentChatRequest(BaseModel):
+    session_id: Optional[str] = None
+    message: str = Field(min_length=1, max_length=1000)
+
+
+@app.post("/api/agent/chat")
+def agent_chat(request: AgentChatRequest):
+    try:
+        return chat(
+            message=request.message,
+            session_id=request.session_id
+        )
+    except ValueError as error:
+        raise HTTPException(
+            status_code=400,
+            detail=str(error)
+        )
